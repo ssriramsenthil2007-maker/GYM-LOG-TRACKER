@@ -1,0 +1,6 @@
+{
+  "name": "GYM JOURNAL",
+  "description": "Track your lifts. Own your progress. A personal gym workout logger, weekly strength progression tracker, personal records ledger, and smart next-week target planner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
