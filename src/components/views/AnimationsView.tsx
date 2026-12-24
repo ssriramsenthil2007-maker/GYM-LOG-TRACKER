@@ -17,6 +17,9 @@ import { MUSCLE_GROUPS } from '../../data/exercises';
 import { getExerciseGuide } from '../../data/exerciseGuides';
 import { calculatePersonalRecords, formatWeight } from '../../utils/calculations';
 import { ExerciseAnimation } from '../ExerciseAnimation';
+import { MuscleHighlightMap } from '../MuscleHighlightMap';
+import { StrengthDivisionCard } from '../StrengthDivisionCard';
+import { StepByStepGuide } from '../StepByStepGuide';
 
 interface AnimationsViewProps {
   exercises: Exercise[];
@@ -44,7 +47,13 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
     return firstWithDemo?.id ?? exercises[0]?.id ?? '';
   });
 
+  // Sync between Step-by-Step Guide and ExerciseAnimation pose
+  const [activeStepIdx, setActiveStepIdx] = useState<number | null>(null);
+  const [forcedPhase, setForcedPhase] = useState<number | null>(null);
+  const [phaseTrigger, setPhaseTrigger] = useState(0);
+
   const detailRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   const prByExerciseId = useMemo(() => {
     const prs = calculatePersonalRecords(workouts);
@@ -85,6 +94,8 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
 
   const handleSelectExercise = (ex: Exercise) => {
     setSelectedId(ex.id);
+    setActiveStepIdx(null);
+    setForcedPhase(null);
     if (window.innerWidth < 1024 && detailRef.current) {
       detailRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -94,6 +105,17 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
     if (filteredExercises.length === 0 || activeIndex === -1) return;
     const nextIdx = (activeIndex + delta + filteredExercises.length) % filteredExercises.length;
     setSelectedId(filteredExercises[nextIdx].id);
+    setActiveStepIdx(null);
+    setForcedPhase(null);
+  };
+
+  const handleSelectGuideStep = (idx: number, phase: number) => {
+    setActiveStepIdx(idx);
+    setForcedPhase(phase);
+    setPhaseTrigger((n) => n + 1);
+    if (stageRef.current) {
+      stageRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   };
 
   return (
@@ -101,15 +123,13 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
       {/* Left Column: Search, Muscle Filter Tabs & Exercise Browser */}
       <aside className="lg:col-span-5 xl:col-span-4 card-premium rounded-2xl overflow-hidden flex flex-col">
         <div className="p-4 border-b border-[var(--border-subtle)] space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <h2 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] leading-none">
-                Explore Animations
-              </h2>
-              <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
-                {filteredExercises.length} of {exercises.length} exercises
-              </p>
-            </div>
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] leading-none">
+              Explore Animations
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
+              {filteredExercises.length} of {exercises.length} exercises
+            </p>
           </div>
 
           <div className="relative">
@@ -224,10 +244,10 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
         </div>
       </aside>
 
-      {/* Right Column: Featured Enhanced Animation & Complete Form Guide */}
+      {/* Right Column: Enhanced Animation + Step-by-Step Guide + Targeted Muscle Map + Strength Division */}
       <section
         ref={detailRef}
-        className="lg:col-span-7 xl:col-span-8 lg:sticky lg:top-20 space-y-5 scroll-mt-20"
+        className="lg:col-span-7 xl:col-span-8 space-y-5 scroll-mt-20"
       >
         {activeExercise ? (
           <div className="card-premium rounded-2xl p-5 sm:p-6 space-y-6">
@@ -279,16 +299,21 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
               </div>
             </div>
 
-            {/* Interactive Enhanced Animation Stage */}
-            <ExerciseAnimation
-              key={activeExercise.id}
-              demoKey={guide?.demoKey ?? activeExercise.demoKey}
-              exerciseName={activeExercise.name}
-              muscleGroup={activeExercise.muscleGroup}
-              variant="full"
-            />
+            {/* Enhanced Clear Animation Stage */}
+            <div ref={stageRef} className="scroll-mt-20">
+              <ExerciseAnimation
+                key={activeExercise.id}
+                demoKey={guide?.demoKey ?? activeExercise.demoKey}
+                exerciseName={activeExercise.name}
+                muscleGroup={activeExercise.muscleGroup}
+                variant="full"
+                forcedPhase={forcedPhase}
+                phaseTrigger={phaseTrigger}
+                onPhaseChange={() => setActiveStepIdx(null)}
+              />
+            </div>
 
-            {/* Optional Personal Best Ribbon */}
+            {/* Personal Best Ribbon */}
             {activePR && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[var(--accent-soft)]/50 border border-[var(--accent)]/30 text-xs">
                 <span className="inline-flex items-center gap-2 font-semibold text-[var(--accent-text)]">
@@ -309,9 +334,19 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
               </div>
             )}
 
+            {/* Visual Targeted Muscle Group Diagram (Front & Back) */}
+            <MuscleHighlightMap exercise={activeExercise} guide={guide} />
+
+            {/* Strength Division Standards (Weight & Reps) */}
+            <StrengthDivisionCard
+              exercise={activeExercise}
+              unit={unit}
+              exercisePR={activePR}
+            />
+
             {guide ? (
               <>
-                {/* Start -> Movement Path -> End Breakdown */}
+                {/* Start -> Movement Path -> End Summary */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
                     <p className="text-[11px] font-semibold text-[var(--accent-text)] mb-1">
@@ -339,47 +374,22 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
                   </div>
                 </div>
 
-                {/* Muscles & Equipment */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-y border-[var(--border-subtle)] text-sm">
-                  <div>
-                    <p className="text-xs font-medium text-[var(--text-muted)] mb-1">
-                      Primary Muscles Targeted
-                    </p>
-                    <p className="text-[var(--text-primary)] font-medium">
-                      {guide.primaryMuscles.join(' · ')}
-                    </p>
-                    {guide.secondaryMuscles.length > 0 && (
-                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                        Secondary: {guide.secondaryMuscles.join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-[var(--text-muted)] mb-1">
-                      Equipment Required
-                    </p>
-                    <p className="text-[var(--text-primary)] font-medium inline-flex items-center gap-2">
-                      <Dumbbell className="w-4 h-4 text-[var(--accent-text)]" />
-                      {guide.equipment}
-                    </p>
-                  </div>
-                </div>
+                {/* Interactive Step-by-Step Guide synced to Animation */}
+                <StepByStepGuide
+                  guide={guide}
+                  activeStepIdx={activeStepIdx}
+                  onSelectStep={handleSelectGuideStep}
+                />
 
-                {/* Execution Instructions */}
-                <div>
-                  <h3 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] mb-3">
-                    Execution Instructions
-                  </h3>
-                  <ol className="space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
-                    {guide.instructions.map((step, idx) => (
-                      <li key={idx} className="flex items-start gap-3">
-                        <span className="font-mono-num text-xs font-bold text-[var(--accent-text)] mt-0.5 w-5 shrink-0">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ol>
+                {/* Equipment Summary */}
+                <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-[var(--border-subtle)] text-sm">
+                  <span className="text-xs font-medium text-[var(--text-muted)]">
+                    Equipment Required
+                  </span>
+                  <span className="text-[var(--text-primary)] font-medium inline-flex items-center gap-2 text-xs sm:text-sm">
+                    <Dumbbell className="w-4 h-4 text-[var(--accent-text)]" />
+                    {guide.equipment}
+                  </span>
                 </div>
 
                 {/* Form Tips & Common Mistakes */}

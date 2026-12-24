@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   ArrowRight,
@@ -8,12 +8,17 @@ import {
   Clock,
   Plus,
 } from 'lucide-react';
-import { Exercise } from '../types/gym';
+import { Exercise, ExercisePR, WeightUnit } from '../types/gym';
 import { getExerciseGuide } from '../data/exerciseGuides';
 import { ExerciseAnimation } from './ExerciseAnimation';
+import { MuscleHighlightMap } from './MuscleHighlightMap';
+import { StrengthDivisionCard } from './StrengthDivisionCard';
+import { StepByStepGuide } from './StepByStepGuide';
 
 interface ExerciseDetailModalProps {
   exercise: Exercise | null;
+  unit: WeightUnit;
+  exercisePR?: ExercisePR;
   customRestSeconds?: number;
   onUpdateRestOverride: (exerciseId: string, seconds: number) => void;
   onClose: () => void;
@@ -24,11 +29,23 @@ const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180];
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   exercise,
+  unit,
+  exercisePR,
   customRestSeconds,
   onUpdateRestOverride,
   onClose,
   onLogExercise,
 }) => {
+  const [activeStepIdx, setActiveStepIdx] = useState<number | null>(null);
+  const [forcedPhase, setForcedPhase] = useState<number | null>(null);
+  const [phaseTrigger, setPhaseTrigger] = useState(0);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setActiveStepIdx(null);
+    setForcedPhase(null);
+  }, [exercise?.id]);
+
   if (!exercise) return null;
 
   const guide = getExerciseGuide(exercise);
@@ -37,6 +54,13 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     guide?.recommendedRestSeconds ??
     exercise.defaultRestSeconds ??
     90;
+
+  const handleSelectStep = (idx: number, phase: number) => {
+    setActiveStepIdx(idx);
+    setForcedPhase(phase);
+    setPhaseTrigger((n) => n + 1);
+    stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
 
   return (
     <div
@@ -78,11 +102,28 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         {/* Body */}
         <div className="p-5 sm:p-6 space-y-6">
           {/* Interactive Animation */}
-          <ExerciseAnimation
-            demoKey={guide?.demoKey ?? exercise.demoKey}
-            exerciseName={exercise.name}
-            muscleGroup={exercise.muscleGroup}
-            variant="full"
+          <div ref={stageRef}>
+            <ExerciseAnimation
+              key={exercise.id}
+              demoKey={guide?.demoKey ?? exercise.demoKey}
+              exerciseName={exercise.name}
+              muscleGroup={exercise.muscleGroup}
+              variant="full"
+              forcedPhase={forcedPhase}
+              phaseTrigger={phaseTrigger}
+              onPhaseChange={() => setActiveStepIdx(null)}
+            />
+          </div>
+
+          {/* Targeted Muscle Map (Front & Back) */}
+          <MuscleHighlightMap exercise={exercise} guide={guide} />
+
+          {/* Strength Division Standards */}
+          <StrengthDivisionCard
+            exercise={exercise}
+            unit={unit}
+            exercisePR={exercisePR}
+            compact
           />
 
           {guide ? (
@@ -115,45 +156,21 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </div>
               </section>
 
-              {/* Muscles & Equipment */}
-              <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-y border-[var(--border-subtle)] text-sm">
-                <div>
-                  <p className="text-xs font-medium text-[var(--text-muted)] mb-1">
-                    Primary Muscles Targeted
-                  </p>
-                  <p className="text-[var(--text-primary)] font-medium">
-                    {guide.primaryMuscles.join(' · ')}
-                  </p>
-                  {guide.secondaryMuscles.length > 0 && (
-                    <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-                      Secondary: {guide.secondaryMuscles.join(' · ')}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-[var(--text-muted)] mb-1">
-                    Equipment Required
-                  </p>
-                  <p className="text-[var(--text-primary)] font-medium inline-flex items-center gap-2">
-                    <Dumbbell className="w-4 h-4 text-[var(--accent-text)]" />
-                    {guide.equipment}
-                  </p>
-                </div>
-              </section>
+              {/* Interactive Step-by-Step Guide */}
+              <StepByStepGuide
+                guide={guide}
+                activeStepIdx={activeStepIdx}
+                onSelectStep={handleSelectStep}
+              />
 
-              {/* Instructions */}
-              <section>
-                <h3 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] mb-3">
-                  Execution Instructions
-                </h3>
-                <ol className="space-y-2 text-sm text-[var(--text-secondary)] list-decimal list-inside leading-relaxed">
-                  {guide.instructions.map((step, idx) => (
-                    <li key={idx} className="marker:font-mono-num marker:text-[var(--accent-text)]">
-                      {step}
-                    </li>
-                  ))}
-                </ol>
-              </section>
+              {/* Equipment */}
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-[var(--border-subtle)] text-xs sm:text-sm">
+                <span className="font-medium text-[var(--text-muted)]">Equipment Required</span>
+                <span className="text-[var(--text-primary)] font-medium inline-flex items-center gap-2">
+                  <Dumbbell className="w-4 h-4 text-[var(--accent-text)]" />
+                  {guide.equipment}
+                </span>
+              </div>
 
               {/* Form Tips & Common Mistakes */}
               <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">

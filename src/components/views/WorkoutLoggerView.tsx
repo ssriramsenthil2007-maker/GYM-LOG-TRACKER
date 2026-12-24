@@ -27,6 +27,7 @@ import {
 import { EQUIPMENT_OPTIONS, MUSCLE_GROUPS } from '../../data/exercises';
 import { getExerciseGuide } from '../../data/exerciseGuides';
 import {
+  calculatePersonalRecords,
   displayToKg,
   estimateE1RM,
   formatCountdown,
@@ -39,6 +40,7 @@ import {
   kgToDisplay,
 } from '../../utils/calculations';
 import { ExerciseAnimation } from '../ExerciseAnimation';
+import { StrengthDivisionCard } from '../StrengthDivisionCard';
 import { useTimer } from '../TimerProvider';
 
 interface SetDraft {
@@ -209,6 +211,11 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
       );
     return matches[0] ?? null;
   }, [workouts, exerciseId, editingWorkout]);
+
+  const exercisePR = useMemo(() => {
+    if (!exerciseId) return undefined;
+    return calculatePersonalRecords(workouts).find((p) => p.exerciseId === exerciseId);
+  }, [workouts, exerciseId]);
 
   const parsedSets = useMemo(() => {
     return sets.map((s) => {
@@ -1078,6 +1085,16 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
             </p>
           )}
         </div>
+
+        {/* Strength Divisions Reference */}
+        {selectedExercise && (
+          <StrengthDivisionCard
+            exercise={selectedExercise}
+            unit={unit}
+            exercisePR={exercisePR}
+            compact
+          />
+        )}
       </aside>
     </div>
   );

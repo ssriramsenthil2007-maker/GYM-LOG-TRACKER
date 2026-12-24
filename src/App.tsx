@@ -424,6 +424,12 @@ export default function App() {
         {/* Individual Exercise Animation & Form Guide Modal */}
         <ExerciseDetailModal
           exercise={viewingExercise}
+          unit={settings.weightUnit}
+          exercisePR={
+            viewingExercise
+              ? personalRecords.find((p) => p.exerciseId === viewingExercise.id)
+              : undefined
+          }
           customRestSeconds={
             viewingExercise
               ? settings.exerciseRestOverrides?.[viewingExercise.id]
