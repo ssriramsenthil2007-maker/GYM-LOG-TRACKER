@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, Trash2, Dumbbell } from 'lucide-react';
+import { Plus, Search, Trash2, Dumbbell, Eye } from 'lucide-react';
 import {
   EquipmentType,
   Exercise,
@@ -8,11 +8,13 @@ import {
   WorkoutLog,
 } from '../../types/gym';
 import { EQUIPMENT_OPTIONS, MUSCLE_GROUPS } from '../../data/exercises';
+import { getExerciseGuide } from '../../data/exerciseGuides';
 import {
   calculatePersonalRecords,
   formatShortDate,
   formatWeight,
 } from '../../utils/calculations';
+import { ExerciseAnimation } from '../ExerciseAnimation';
 
 interface ExerciseLibraryViewProps {
   exercises: Exercise[];
@@ -21,6 +23,7 @@ interface ExerciseLibraryViewProps {
   onCreateCustomExercise: (ex: Omit<Exercise, 'id' | 'isCustom'>) => Exercise;
   onDeleteCustomExercise: (ex: Exercise) => void;
   onQuickLogExercise: (exercise: Exercise) => void;
+  onViewExercise: (exercise: Exercise) => void;
 }
 
 export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
@@ -30,6 +33,7 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
   onCreateCustomExercise,
   onDeleteCustomExercise,
   onQuickLogExercise,
+  onViewExercise,
 }) => {
   const [selectedGroup, setSelectedGroup] = useState<MuscleGroup | 'All'>('All');
   const [search, setSearch] = useState('');
@@ -92,6 +96,7 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
       equipment,
       isCompound,
       defaultRepRange: [min, max],
+      difficulty: 'Intermediate',
     });
     setName('');
     setFormError(null);
@@ -116,7 +121,7 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {showCreateForm ? 'Close Form' : 'New Custom Exercise'}
@@ -127,7 +132,7 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
       {showCreateForm && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-4"
+          className="card-premium rounded-2xl p-5 space-y-4"
         >
           <h2 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Create Custom Exercise
@@ -246,9 +251,9 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
         })}
       </div>
 
-      {/* Exercise Grid */}
+      {/* Premium Exercise Grid with Live Animation Previews */}
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-10 text-center">
+        <div className="card-premium rounded-2xl px-6 py-10 text-center">
           <Dumbbell className="w-6 h-6 text-[var(--text-muted)] mx-auto mb-2" />
           <p className="text-sm text-[var(--text-secondary)]">
             No exercises match your search. You can create a custom exercise above.
@@ -258,44 +263,68 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((ex) => {
             const pr = prMap.get(ex.id);
+            const guide = getExerciseGuide(ex);
+            const difficulty = guide?.difficulty ?? ex.difficulty ?? 'Intermediate';
+
             return (
-              <div
+              <article
                 key={ex.id}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+                className="card-premium card-premium-interactive rounded-2xl p-4 flex flex-col justify-between gap-3.5"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-base font-semibold text-[var(--text-primary)] leading-snug">
-                      {ex.name}
-                    </h3>
-                    {ex.isCustom && (
+                <div className="space-y-3">
+                  {/* Clickable Live Animation Thumbnail */}
+                  <button
+                    type="button"
+                    onClick={() => onViewExercise(ex)}
+                    className="block w-full text-left cursor-pointer focus:outline-none group"
+                    aria-label={`View ${ex.name} demonstration`}
+                  >
+                    <ExerciseAnimation
+                      demoKey={guide?.demoKey ?? ex.demoKey}
+                      exerciseName={ex.name}
+                      muscleGroup={ex.muscleGroup}
+                      variant="thumbnail"
+                    />
+                  </button>
+
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => onDeleteCustomExercise(ex)}
-                        className="p-1.5 -mr-1.5 -mt-1 rounded-lg text-[var(--text-muted)] hover:text-red-400 hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
-                        aria-label={`Delete custom exercise ${ex.name}`}
+                        onClick={() => onViewExercise(ex)}
+                        className="text-left text-base font-semibold text-[var(--text-primary)] hover:text-[var(--accent-text)] transition-colors leading-snug cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {ex.name}
                       </button>
-                    )}
+                      {ex.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteCustomExercise(ex)}
+                          className="p-1.5 -mr-1.5 -mt-1 rounded-lg text-[var(--text-muted)] hover:text-red-400 hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
+                          aria-label={`Delete custom exercise ${ex.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      {ex.muscleGroup} · {ex.equipment} · {difficulty}
+                      {ex.isCustom ? ' · Custom' : ''}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    {ex.muscleGroup} · {ex.equipment} · {ex.isCompound ? 'Compound' : 'Isolation'}
-                    {ex.isCustom ? ' · Custom' : ''}
-                  </p>
                 </div>
 
-                <div className="pt-3 border-t border-[var(--border-subtle)] flex items-end justify-between gap-3">
-                  <div className="text-xs text-[var(--text-secondary)] space-y-0.5">
+                <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+                  <div className="text-xs text-[var(--text-secondary)]">
                     {pr ? (
-                      <>
-                        <div className="font-mono-num text-[var(--text-primary)]">
+                      <div className="flex items-center justify-between gap-2 font-mono-num">
+                        <span className="text-[var(--text-primary)] font-medium">
                           Best {formatWeight(pr.maxWeight.value, unit)} × {pr.maxWeight.reps}
-                        </div>
-                        <div className="text-[var(--text-muted)] font-mono-num">
-                          {pr.totalSessions} {pr.totalSessions === 1 ? 'log' : 'logs'} · {formatShortDate(pr.maxWeight.date)}
-                        </div>
-                      </>
+                        </span>
+                        <span className="text-[var(--text-muted)]">
+                          {formatShortDate(pr.maxWeight.date)}
+                        </span>
+                      </div>
                     ) : (
                       <span className="text-[var(--text-muted)]">
                         Target {ex.defaultRepRange ? `${ex.defaultRepRange[0]}–${ex.defaultRepRange[1]} reps` : '8–12 reps'} · Not logged yet
@@ -303,15 +332,25 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onQuickLogExercise(ex)}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] text-xs font-medium text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    Log Lift
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onViewExercise(ex)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      View Exercise
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onQuickLogExercise(ex)}
+                      className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent-text)] hover:text-[var(--accent-ink)] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      Log Lift
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

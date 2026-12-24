@@ -12,6 +12,8 @@ import {
   Menu,
   X,
   Plus,
+  Timer,
+  PlayCircle,
 } from 'lucide-react';
 import { NavSection } from '../types/gym';
 
@@ -25,6 +27,8 @@ interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
   { id: 'logger', label: 'Log Workout', shortLabel: 'Log', icon: PlusCircle },
+  { id: 'timer', label: 'Workout Timer', shortLabel: 'Timer', icon: Timer },
+  { id: 'animations', label: 'Exercise Animations', shortLabel: 'Demos', icon: PlayCircle },
   { id: 'history', label: 'Workout History', shortLabel: 'History', icon: History },
   { id: 'weekly', label: 'Weekly Progress', shortLabel: 'Weekly', icon: CalendarRange },
   { id: 'exercises', label: 'Exercise Library', shortLabel: 'Exercises', icon: Dumbbell },
@@ -34,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
 
-const MOBILE_PRIMARY_IDS: NavSection[] = ['dashboard', 'weekly', 'logger', 'predictions'];
+const MOBILE_PRIMARY_IDS: NavSection[] = ['dashboard', 'logger', 'timer', 'animations'];
 
 interface LayoutProps {
   activeSection: NavSection;

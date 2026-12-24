@@ -197,6 +197,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
+        {/* Default Rest Timer */}
+        <div className="flex flex-wrap items-center justify-between gap-4 py-2 border-b border-[var(--border-subtle)]">
+          <div>
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              Default Rest Timer
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Fallback countdown duration used when no exercise-specific rest is set.
+            </p>
+          </div>
+          <select
+            value={settings.defaultRestSeconds ?? 90}
+            onChange={(e) =>
+              onUpdateSettings({
+                ...settings,
+                defaultRestSeconds: Number(e.target.value),
+              })
+            }
+            aria-label="Default rest timer duration"
+            className="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-sm font-mono-num text-[var(--text-primary)]"
+          >
+            {[30, 45, 60, 75, 90, 120, 150, 180].map((sec) => (
+              <option key={sec} value={sec}>
+                {sec}s
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Theme */}
         <div className="flex flex-wrap items-center justify-between gap-4 py-2">
           <div>

@@ -11,6 +11,8 @@ export type MuscleGroup =
 export type NavSection =
   | 'dashboard'
   | 'logger'
+  | 'timer'
+  | 'animations'
   | 'history'
   | 'weekly'
   | 'exercises'
@@ -22,6 +24,7 @@ export type NavSection =
 export type WeightUnit = 'kg' | 'lbs';
 export type ThemeMode = 'dark' | 'light';
 export type EffortLevel = 'easy' | 'moderate' | 'hard';
+export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 export type EquipmentType =
   | 'Barbell'
   | 'Dumbbell'
@@ -40,6 +43,26 @@ export interface Exercise {
   isCompound: boolean;
   isCustom?: boolean;
   defaultRepRange?: [number, number];
+  difficulty?: DifficultyLevel;
+  primaryMuscles?: string[];
+  secondaryMuscles?: string[];
+  defaultRestSeconds?: number;
+  demoKey?: string;
+}
+
+export interface ExerciseGuide {
+  demoKey: string;
+  startPosition: string;
+  movementDirection: string;
+  endPosition: string;
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  equipment: string;
+  instructions: string[];
+  formTips: string[];
+  commonMistakes: string[];
+  difficulty: DifficultyLevel;
+  recommendedRestSeconds: number;
 }
 
 export interface WorkoutSet {
@@ -47,6 +70,7 @@ export interface WorkoutSet {
   /** Stored canonically in KG to prevent drift when switching display units. */
   weightKg: number;
   reps: number;
+  completed?: boolean;
 }
 
 export interface WorkoutLog {
@@ -59,6 +83,8 @@ export interface WorkoutLog {
   sets: WorkoutSet[];
   effort?: EffortLevel;
   notes?: string;
+  /** Elapsed workout stopwatch duration saved with the session, in seconds. */
+  durationSeconds?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,6 +100,9 @@ export interface UserSettings {
   weeklyWorkoutTarget: number;
   theme: ThemeMode;
   goals: UserGoals;
+  defaultRestSeconds?: number;
+  timerSoundEnabled?: boolean;
+  exerciseRestOverrides?: Record<string, number>;
 }
 
 export interface PRRecordEntry {
@@ -148,6 +177,7 @@ export interface StrengthLevelInfo {
   nextMilestoneWorkouts: number | null;
   progressPercent: number;
   summary: string;
+  score: number;
 }
 
 export interface LoggerPrefill {

@@ -22,6 +22,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
     focusLift: 'Bench Press',
     targetWeightKg: null,
   },
+  defaultRestSeconds: 90,
+  timerSoundEnabled: true,
+  exerciseRestOverrides: {},
 };
 
 export function loadWorkouts(): WorkoutLog[] {
@@ -117,6 +120,21 @@ export function loadSettings(): UserSettings {
             ? parsed.goals.targetWeightKg
             : null,
       },
+      defaultRestSeconds:
+        typeof parsed.defaultRestSeconds === 'number' &&
+        parsed.defaultRestSeconds >= 10 &&
+        parsed.defaultRestSeconds <= 600
+          ? parsed.defaultRestSeconds
+          : 90,
+      timerSoundEnabled:
+        typeof parsed.timerSoundEnabled === 'boolean'
+          ? parsed.timerSoundEnabled
+          : true,
+      exerciseRestOverrides:
+        parsed.exerciseRestOverrides &&
+        typeof parsed.exerciseRestOverrides === 'object'
+          ? parsed.exerciseRestOverrides
+          : {},
     };
   } catch (err) {
     console.error('Failed to load settings from localStorage:', err);
@@ -186,6 +204,7 @@ export function exportWorkoutsToCSV(workouts: WorkoutLog[], unit: WeightUnit): v
     'Reps',
     `Set Volume (${unit.toUpperCase()})`,
     'Effort',
+    'Duration (sec)',
     'Notes',
   ];
 
@@ -210,6 +229,7 @@ export function exportWorkoutsToCSV(workouts: WorkoutLog[], unit: WeightUnit): v
         escapeCsvCell(s.reps),
         escapeCsvCell(formatWeightValue(volume)),
         escapeCsvCell(w.effort ?? ''),
+        escapeCsvCell(w.durationSeconds ?? ''),
         escapeCsvCell(w.notes ?? ''),
       ]);
     });

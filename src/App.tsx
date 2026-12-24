@@ -36,8 +36,13 @@ import {
 import { Layout } from './components/Layout';
 import { ConfirmModal } from './components/ConfirmModal';
 import { PRToast } from './components/PRToast';
+import { TimerProvider } from './components/TimerProvider';
+import { FloatingTimerBar } from './components/FloatingTimerBar';
+import { ExerciseDetailModal } from './components/ExerciseDetailModal';
 import { DashboardView } from './components/views/DashboardView';
 import { WorkoutLoggerView } from './components/views/WorkoutLoggerView';
+import { TimerView } from './components/views/TimerView';
+import { AnimationsView } from './components/views/AnimationsView';
 import { HistoryView } from './components/views/HistoryView';
 import { WeeklyProgressView } from './components/views/WeeklyProgressView';
 import { ExerciseLibraryView } from './components/views/ExerciseLibraryView';
@@ -57,6 +62,7 @@ export default function App() {
   const [editingWorkout, setEditingWorkout] = useState<WorkoutLog | null>(null);
   const [loggerPrefill, setLoggerPrefill] = useState<LoggerPrefill | null>(null);
   const [prToastEvents, setPrToastEvents] = useState<PRBreakEvent[]>([]);
+  const [viewingExercise, setViewingExercise] = useState<Exercise | null>(null);
 
   // In-app confirmation dialogs
   const [pendingDeleteWorkout, setPendingDeleteWorkout] =
@@ -65,7 +71,6 @@ export default function App() {
     useState<Exercise | null>(null);
   const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
 
-  // Storage error banner (only shown if localStorage fails)
   const [storageError, setStorageError] = useState<string | null>(null);
 
   // Apply Dark / Light theme on <html>
@@ -176,6 +181,16 @@ export default function App() {
     return created;
   };
 
+  const handleUpdateRestOverride = (exerciseId: string, seconds: number) => {
+    setSettings((prev) => ({
+      ...prev,
+      exerciseRestOverrides: {
+        ...(prev.exerciseRestOverrides ?? {}),
+        [exerciseId]: seconds,
+      },
+    }));
+  };
+
   const handleEditWorkout = (workout: WorkoutLog) => {
     setLoggerPrefill(null);
     setEditingWorkout(workout);
@@ -215,7 +230,6 @@ export default function App() {
   };
 
   const handleImportBackup = (backup: GymJournalBackup) => {
-    // Merge cleanly without creating duplicate IDs
     const existingIds = new Set(workouts.map((w) => w.id));
     const mergedWorkouts = [
       ...workouts,
@@ -245,195 +259,247 @@ export default function App() {
     setEditingWorkout(null);
     setLoggerPrefill(null);
     setPrToastEvents([]);
+    setViewingExercise(null);
     setConfirmClearAllOpen(false);
     setActiveSection('dashboard');
   };
 
   return (
-    <Layout
-      activeSection={activeSection}
-      onSelectSection={handleSelectSection}
-      totalWorkouts={workouts.length}
+    <TimerProvider
+      defaultRestSeconds={settings.defaultRestSeconds ?? 90}
+      soundEnabled={settings.timerSoundEnabled ?? true}
+      onSoundEnabledChange={(enabled) =>
+        setSettings((prev) => ({ ...prev, timerSoundEnabled: enabled }))
+      }
     >
-      {storageError && (
-        <div
-          role="alert"
-          className="mb-5 p-3.5 rounded-lg border border-red-500/40 bg-red-500/10 text-sm text-red-400 flex items-center justify-between gap-3"
-        >
-          <span>{storageError}</span>
-          <button
-            type="button"
-            onClick={() => setStorageError(null)}
-            className="text-xs underline cursor-pointer shrink-0"
+      <Layout
+        activeSection={activeSection}
+        onSelectSection={handleSelectSection}
+        totalWorkouts={workouts.length}
+      >
+        {storageError && (
+          <div
+            role="alert"
+            className="mb-5 p-3.5 rounded-lg border border-red-500/40 bg-red-500/10 text-sm text-red-400 flex items-center justify-between gap-3"
           >
-            Dismiss
-          </button>
-        </div>
-      )}
+            <span>{storageError}</span>
+            <button
+              type="button"
+              onClick={() => setStorageError(null)}
+              className="text-xs underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
-      {activeSection === 'dashboard' && (
-        <DashboardView
-          workouts={workouts}
-          exercises={allExercises}
-          predictions={predictions}
-          settings={settings}
-          onNavigate={handleSelectSection}
-          onApplyPrediction={handleApplyPrediction}
-        />
-      )}
+        {activeSection === 'dashboard' && (
+          <DashboardView
+            workouts={workouts}
+            exercises={allExercises}
+            personalRecords={personalRecords}
+            predictions={predictions}
+            settings={settings}
+            onNavigate={handleSelectSection}
+            onApplyPrediction={handleApplyPrediction}
+            onEditWorkout={handleEditWorkout}
+            onViewExercise={(ex) => setViewingExercise(ex)}
+          />
+        )}
 
-      {activeSection === 'logger' && (
-        <WorkoutLoggerView
-          exercises={allExercises}
-          workouts={workouts}
-          unit={settings.weightUnit}
-          editingWorkout={editingWorkout}
-          prefill={loggerPrefill}
-          onSaveWorkout={handleSaveWorkout}
-          onCancelEdit={() => {
-            setEditingWorkout(null);
-            setLoggerPrefill(null);
-          }}
-          onCreateCustomExercise={handleCreateCustomExercise}
-          onNavigateHistory={() => handleSelectSection('history')}
-        />
-      )}
-
-      {activeSection === 'history' && (
-        <HistoryView
-          workouts={workouts}
-          unit={settings.weightUnit}
-          onEditWorkout={handleEditWorkout}
-          onDeleteWorkout={(w) => setPendingDeleteWorkout(w)}
-          onExportCSV={() => exportWorkoutsToCSV(workouts, settings.weightUnit)}
-          onGoLog={() => handleSelectSection('logger')}
-        />
-      )}
-
-      {activeSection === 'weekly' && (
-        <WeeklyProgressView
-          workouts={workouts}
-          unit={settings.weightUnit}
-          onGoLog={() => handleSelectSection('logger')}
-        />
-      )}
-
-      {activeSection === 'exercises' && (
-        <ExerciseLibraryView
-          exercises={allExercises}
-          workouts={workouts}
-          unit={settings.weightUnit}
-          onCreateCustomExercise={handleCreateCustomExercise}
-          onDeleteCustomExercise={(ex) => setPendingDeleteExercise(ex)}
-          onQuickLogExercise={handleQuickLogExercise}
-        />
-      )}
-
-      {activeSection === 'predictions' && (
-        <PredictionsView
-          predictions={predictions}
-          unit={settings.weightUnit}
-          onApplyPrediction={handleApplyPrediction}
-          onGoLog={() => handleSelectSection('logger')}
-        />
-      )}
-
-      {activeSection === 'records' && (
-        <PersonalRecordsView
-          records={personalRecords}
-          unit={settings.weightUnit}
-          onGoLog={() => handleSelectSection('logger')}
-        />
-      )}
-
-      {activeSection === 'analytics' && (
-        <AnalyticsView
-          workouts={workouts}
-          unit={settings.weightUnit}
-          onGoLog={() => handleSelectSection('logger')}
-        />
-      )}
-
-      {activeSection === 'settings' && (
-        <SettingsView
-          settings={settings}
-          workoutsCount={workouts.length}
-          customExercisesCount={customExercises.length}
-          onUpdateSettings={setSettings}
-          onExportCSV={() => exportWorkoutsToCSV(workouts, settings.weightUnit)}
-          onExportJSON={() =>
-            exportBackupJSON(workouts, customExercises, settings)
-          }
-          onImportBackup={handleImportBackup}
-          onRequestClearAll={() => setConfirmClearAllOpen(true)}
-        />
-      )}
-
-      {/* PR Celebration Toast */}
-      <PRToast
-        events={prToastEvents}
-        unit={settings.weightUnit}
-        onDismiss={() => setPrToastEvents([])}
-        onViewRecords={() => handleSelectSection('records')}
-      />
-
-      {/* Delete Workout Confirmation */}
-      <ConfirmModal
-        open={Boolean(pendingDeleteWorkout)}
-        title="Delete Workout Entry?"
-        message={
-          pendingDeleteWorkout
-            ? `Remove ${pendingDeleteWorkout.exerciseName} from ${pendingDeleteWorkout.date}? This updates your statistics, PRs, and weekly history.`
-            : ''
-        }
-        confirmLabel="Delete Entry"
-        destructive
-        onCancel={() => setPendingDeleteWorkout(null)}
-        onConfirm={() => {
-          if (pendingDeleteWorkout) {
-            setWorkouts((prev) =>
-              prev.filter((w) => w.id !== pendingDeleteWorkout.id)
-            );
-            if (editingWorkout?.id === pendingDeleteWorkout.id) {
+        {activeSection === 'logger' && (
+          <WorkoutLoggerView
+            exercises={allExercises}
+            workouts={workouts}
+            unit={settings.weightUnit}
+            exerciseRestOverrides={settings.exerciseRestOverrides ?? {}}
+            defaultGlobalRest={settings.defaultRestSeconds ?? 90}
+            onUpdateRestOverride={handleUpdateRestOverride}
+            editingWorkout={editingWorkout}
+            prefill={loggerPrefill}
+            onSaveWorkout={handleSaveWorkout}
+            onCancelEdit={() => {
               setEditingWorkout(null);
+              setLoggerPrefill(null);
+            }}
+            onCreateCustomExercise={handleCreateCustomExercise}
+            onViewExercise={(ex) => setViewingExercise(ex)}
+            onNavigateHistory={() => handleSelectSection('history')}
+            onNavigateTimer={() => handleSelectSection('timer')}
+          />
+        )}
+
+        {activeSection === 'timer' && <TimerView />}
+
+        {activeSection === 'animations' && (
+          <AnimationsView
+            exercises={allExercises}
+            workouts={workouts}
+            unit={settings.weightUnit}
+            exerciseRestOverrides={settings.exerciseRestOverrides ?? {}}
+            onUpdateRestOverride={handleUpdateRestOverride}
+            onQuickLogExercise={handleQuickLogExercise}
+          />
+        )}
+
+        {activeSection === 'history' && (
+          <HistoryView
+            workouts={workouts}
+            exercises={allExercises}
+            unit={settings.weightUnit}
+            onEditWorkout={handleEditWorkout}
+            onDeleteWorkout={(w) => setPendingDeleteWorkout(w)}
+            onViewExercise={(ex) => setViewingExercise(ex)}
+            onExportCSV={() => exportWorkoutsToCSV(workouts, settings.weightUnit)}
+            onGoLog={() => handleSelectSection('logger')}
+          />
+        )}
+
+        {activeSection === 'weekly' && (
+          <WeeklyProgressView
+            workouts={workouts}
+            unit={settings.weightUnit}
+            onGoLog={() => handleSelectSection('logger')}
+          />
+        )}
+
+        {activeSection === 'exercises' && (
+          <ExerciseLibraryView
+            exercises={allExercises}
+            workouts={workouts}
+            unit={settings.weightUnit}
+            onCreateCustomExercise={handleCreateCustomExercise}
+            onDeleteCustomExercise={(ex) => setPendingDeleteExercise(ex)}
+            onQuickLogExercise={handleQuickLogExercise}
+            onViewExercise={(ex) => setViewingExercise(ex)}
+          />
+        )}
+
+        {activeSection === 'predictions' && (
+          <PredictionsView
+            predictions={predictions}
+            unit={settings.weightUnit}
+            onApplyPrediction={handleApplyPrediction}
+            onGoLog={() => handleSelectSection('logger')}
+          />
+        )}
+
+        {activeSection === 'records' && (
+          <PersonalRecordsView
+            records={personalRecords}
+            unit={settings.weightUnit}
+            onGoLog={() => handleSelectSection('logger')}
+          />
+        )}
+
+        {activeSection === 'analytics' && (
+          <AnalyticsView
+            workouts={workouts}
+            unit={settings.weightUnit}
+            onGoLog={() => handleSelectSection('logger')}
+          />
+        )}
+
+        {activeSection === 'settings' && (
+          <SettingsView
+            settings={settings}
+            workoutsCount={workouts.length}
+            customExercisesCount={customExercises.length}
+            onUpdateSettings={setSettings}
+            onExportCSV={() => exportWorkoutsToCSV(workouts, settings.weightUnit)}
+            onExportJSON={() =>
+              exportBackupJSON(workouts, customExercises, settings)
             }
-          }
-          setPendingDeleteWorkout(null);
-        }}
-      />
+            onImportBackup={handleImportBackup}
+            onRequestClearAll={() => setConfirmClearAllOpen(true)}
+          />
+        )}
 
-      {/* Delete Custom Exercise Confirmation */}
-      <ConfirmModal
-        open={Boolean(pendingDeleteExercise)}
-        title="Delete Custom Exercise?"
-        message={
-          pendingDeleteExercise
-            ? `Remove "${pendingDeleteExercise.name}" from your exercise library? Any previously logged workouts using this exercise remain in your history.`
-            : ''
-        }
-        confirmLabel="Delete Exercise"
-        destructive
-        onCancel={() => setPendingDeleteExercise(null)}
-        onConfirm={() => {
-          if (pendingDeleteExercise) {
-            setCustomExercises((prev) =>
-              prev.filter((e) => e.id !== pendingDeleteExercise.id)
-            );
-          }
-          setPendingDeleteExercise(null);
-        }}
-      />
+        {/* Active Timer Floating Bar (hidden on Timer & Logger pages) */}
+        <FloatingTimerBar
+          visible={activeSection !== 'timer' && activeSection !== 'logger'}
+          onOpenTimer={() => handleSelectSection('timer')}
+        />
 
-      {/* Clear All Data Confirmation */}
-      <ConfirmModal
-        open={confirmClearAllOpen}
-        title="Clear All Journal Data?"
-        message="This will permanently delete all saved workouts, custom exercises, and preferences stored in this browser. Consider downloading a backup first."
-        confirmLabel="Yes, Clear Everything"
-        destructive
-        onCancel={() => setConfirmClearAllOpen(false)}
-        onConfirm={handleConfirmClearAll}
-      />
-    </Layout>
+        {/* Individual Exercise Animation & Form Guide Modal */}
+        <ExerciseDetailModal
+          exercise={viewingExercise}
+          customRestSeconds={
+            viewingExercise
+              ? settings.exerciseRestOverrides?.[viewingExercise.id]
+              : undefined
+          }
+          onUpdateRestOverride={handleUpdateRestOverride}
+          onClose={() => setViewingExercise(null)}
+          onLogExercise={handleQuickLogExercise}
+        />
+
+        {/* PR Celebration Toast */}
+        <PRToast
+          events={prToastEvents}
+          unit={settings.weightUnit}
+          onDismiss={() => setPrToastEvents([])}
+          onViewRecords={() => handleSelectSection('records')}
+        />
+
+        {/* Delete Workout Confirmation */}
+        <ConfirmModal
+          open={Boolean(pendingDeleteWorkout)}
+          title="Delete Workout Entry?"
+          message={
+            pendingDeleteWorkout
+              ? `Remove ${pendingDeleteWorkout.exerciseName} from ${pendingDeleteWorkout.date}? This updates your statistics, PRs, and weekly history.`
+              : ''
+          }
+          confirmLabel="Delete Entry"
+          destructive
+          onCancel={() => setPendingDeleteWorkout(null)}
+          onConfirm={() => {
+            if (pendingDeleteWorkout) {
+              setWorkouts((prev) =>
+                prev.filter((w) => w.id !== pendingDeleteWorkout.id)
+              );
+              if (editingWorkout?.id === pendingDeleteWorkout.id) {
+                setEditingWorkout(null);
+              }
+            }
+            setPendingDeleteWorkout(null);
+          }}
+        />
+
+        {/* Delete Custom Exercise Confirmation */}
+        <ConfirmModal
+          open={Boolean(pendingDeleteExercise)}
+          title="Delete Custom Exercise?"
+          message={
+            pendingDeleteExercise
+              ? `Remove "${pendingDeleteExercise.name}" from your exercise library? Any previously logged workouts using this exercise remain in your history.`
+              : ''
+          }
+          confirmLabel="Delete Exercise"
+          destructive
+          onCancel={() => setPendingDeleteExercise(null)}
+          onConfirm={() => {
+            if (pendingDeleteExercise) {
+              setCustomExercises((prev) =>
+                prev.filter((e) => e.id !== pendingDeleteExercise.id)
+              );
+            }
+            setPendingDeleteExercise(null);
+          }}
+        />
+
+        {/* Clear All Data Confirmation */}
+        <ConfirmModal
+          open={confirmClearAllOpen}
+          title="Clear All Journal Data?"
+          message="This will permanently delete all saved workouts, custom exercises, and preferences stored in this browser. Consider downloading a backup first."
+          confirmLabel="Yes, Clear Everything"
+          destructive
+          onCancel={() => setConfirmClearAllOpen(false)}
+          onConfirm={handleConfirmClearAll}
+        />
+      </Layout>
+    </TimerProvider>
   );
 }

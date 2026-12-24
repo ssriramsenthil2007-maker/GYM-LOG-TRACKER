@@ -183,12 +183,84 @@ export function countWorkoutSessions(workouts: WorkoutLog[]): number {
   return uniqueDates.size;
 }
 
+/** Format seconds as HH:MM:SS for the workout stopwatch. */
+export function formatStopwatch(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(
+    secs
+  ).padStart(2, '0')}`;
+}
+
+/** Format seconds as MM:SS (or H:MM:SS if >= 1 hour) for rest countdown. */
+export function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, Math.ceil(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/** Human-readable saved workout duration string. */
+export function formatDuration(totalSeconds: number | undefined): string {
+  if (!totalSeconds || totalSeconds <= 0) return '';
+  const safe = Math.floor(totalSeconds);
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
+
+/** Calculates current consecutive-day workout streak (active if last log is today or yesterday). */
+export function calculateWorkoutStreak(workouts: WorkoutLog[]): number {
+  if (workouts.length === 0) return 0;
+  const uniqueDates = Array.from(new Set(workouts.map((w) => w.date))).sort((a, b) =>
+    b.localeCompare(a)
+  );
+  const today = getTodayISO();
+  const yesterdayDt = parseLocalDate(today);
+  yesterdayDt.setDate(yesterdayDt.getDate() - 1);
+  const yesterday = toLocalISO(yesterdayDt);
+
+  const latest = uniqueDates[0];
+  if (latest !== today && latest !== yesterday) return 0;
+
+  let streak = 1;
+  let cursor = parseLocalDate(latest);
+  for (let i = 1; i < uniqueDates.length; i++) {
+    cursor.setDate(cursor.getDate() - 1);
+    const expected = toLocalISO(cursor);
+    if (uniqueDates[i] === expected) {
+      streak += 1;
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
 // -----------------------------------------------------------------------------
-// Strength Level (Transparently computed from actual logged history)
+// Strength Level & Score (Transparently computed from actual logged history)
 // -----------------------------------------------------------------------------
 
 export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInfo {
   const sessions = countWorkoutSessions(workouts);
+  const uniqueExercises = new Set(workouts.map((w) => w.exerciseId)).size;
+  const totalVolKg = workouts.reduce((s, w) => s + getWorkoutVolumeKg(w.sets), 0);
+
+  // Transparent composite score (0–100) reflecting real consistency, variety, and volume
+  const consistencyPts = Math.min(50, sessions * 2.5);
+  const varietyPts = Math.min(20, uniqueExercises * 2);
+  const volumePts = Math.min(30, totalVolKg / 5000);
+  const score =
+    sessions === 0 ? 0 : Math.min(100, Math.round(consistencyPts + varietyPts + volumePts));
 
   if (sessions === 0) {
     return {
@@ -198,6 +270,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
       nextMilestoneWorkouts: 1,
       progressPercent: 0,
       summary: 'Log your first workout to establish your baseline.',
+      score: 0,
     };
   }
   if (sessions < 8) {
@@ -208,6 +281,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
       nextMilestoneWorkouts: 8,
       progressPercent: Math.round((sessions / 8) * 100),
       summary: `${8 - sessions} more workout days to reach Foundation.`,
+      score,
     };
   }
   if (sessions < 24) {
@@ -218,6 +292,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
       nextMilestoneWorkouts: 24,
       progressPercent: Math.round(((sessions - 8) / (24 - 8)) * 100),
       summary: `${24 - sessions} more workout days to reach Consistent.`,
+      score,
     };
   }
   if (sessions < 60) {
@@ -228,6 +303,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
       nextMilestoneWorkouts: 60,
       progressPercent: Math.round(((sessions - 24) / (60 - 24)) * 100),
       summary: `${60 - sessions} more workout days to reach Intermediate.`,
+      score,
     };
   }
   if (sessions < 120) {
@@ -238,6 +314,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
       nextMilestoneWorkouts: 120,
       progressPercent: Math.round(((sessions - 60) / (120 - 60)) * 100),
       summary: `${120 - sessions} more workout days to reach Advanced.`,
+      score,
     };
   }
   if (sessions < 250) {
@@ -248,6 +325,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
       nextMilestoneWorkouts: 250,
       progressPercent: Math.round(((sessions - 120) / (250 - 120)) * 100),
       summary: `${250 - sessions} more workout days to reach Dedicated.`,
+      score,
     };
   }
   return {
@@ -257,6 +335,7 @@ export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInf
     nextMilestoneWorkouts: null,
     progressPercent: 100,
     summary: 'Over 250 logged training days recorded.',
+    score,
   };
 }
 
