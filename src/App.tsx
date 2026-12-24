@@ -39,10 +39,40 @@ import { PRToast } from './components/PRToast';
 import { TimerProvider } from './components/TimerProvider';
 import { FloatingTimerBar } from './components/FloatingTimerBar';
 import { ExerciseDetailModal } from './components/ExerciseDetailModal';
+import { BodyProfileOnboarding } from './components/BodyProfileOnboarding';
+import {
+  BODY_BUILD_INFO,
+  isBodyProfileCompleted,
+  loadAutoShowDemo,
+  loadBodyProfile,
+  resetBodyProfile,
+  resolveBodyBuild,
+  saveAutoShowDemo,
+} from './utils/bodyProfile';
+import { HomeView } from './components/views/HomeView';
 import { DashboardView } from './components/views/DashboardView';
+import { StoredProfileView } from './components/views/StoredProfileView';
 import { WorkoutLoggerView } from './components/views/WorkoutLoggerView';
 import { TimerView } from './components/views/TimerView';
 import { AnimationsView } from './components/views/AnimationsView';
+import { BodyStatsView } from './components/views/BodyStatsView';
+import { LiftingLegendsView, LegendsTab } from './components/views/LiftingLegendsView';
+import { AchievementsView } from './components/views/AchievementsView';
+import { RpgProfileView } from './components/views/RpgProfileView';
+import { RpgUnlockModal } from './components/RpgUnlockModal';
+import {
+  confirmHeightDivision,
+  confirmWeightDivision,
+  evaluateRpgProgression,
+  getBenchTargetForBodyweightKg,
+  getRankRequirement,
+  LEGEND_RANKS,
+  LegendRankId,
+  loadRpgState,
+  RpgPersistedState,
+  RpgUnlockNotification,
+  saveRpgState,
+} from './utils/rpgSystem';
 import { HistoryView } from './components/views/HistoryView';
 import { WeeklyProgressView } from './components/views/WeeklyProgressView';
 import { ExerciseLibraryView } from './components/views/ExerciseLibraryView';
@@ -52,7 +82,9 @@ import { AnalyticsView } from './components/views/AnalyticsView';
 import { SettingsView } from './components/views/SettingsView';
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
+  const [activeSection, setActiveSection] = useState<NavSection>(() =>
+    isBodyProfileCompleted() ? 'dashboard' : 'home'
+  );
   const [workouts, setWorkouts] = useState<WorkoutLog[]>(() => loadWorkouts());
   const [customExercises, setCustomExercises] = useState<Exercise[]>(() =>
     loadCustomExercises()
@@ -63,6 +95,14 @@ export default function App() {
   const [loggerPrefill, setLoggerPrefill] = useState<LoggerPrefill | null>(null);
   const [prToastEvents, setPrToastEvents] = useState<PRBreakEvent[]>([]);
   const [viewingExercise, setViewingExercise] = useState<Exercise | null>(null);
+  const [detailModalMode, setDetailModalMode] = useState<'popup' | 'details'>('popup');
+  const [autoShowDemo, setAutoShowDemo] = useState<boolean>(() => loadAutoShowDemo());
+
+  // Lifting Legends RPG State & Unlock Queue
+  const [rpgState, setRpgState] = useState<RpgPersistedState>(() => loadRpgState());
+  const [unlockQueue, setUnlockQueue] = useState<RpgUnlockNotification[]>([]);
+  const [inspectRankId, setInspectRankId] = useState<LegendRankId | undefined>(undefined);
+  const [legendsTab, setLegendsTab] = useState<LegendsTab>('ranks');
 
   // In-app confirmation dialogs
   const [pendingDeleteWorkout, setPendingDeleteWorkout] =
@@ -70,8 +110,52 @@ export default function App() {
   const [pendingDeleteExercise, setPendingDeleteExercise] =
     useState<Exercise | null>(null);
   const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
+  const [confirmRemoveProfileOpen, setConfirmRemoveProfileOpen] = useState(false);
+  const [editProfileSignal, setEditProfileSignal] = useState(0);
 
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
+  const [profileVersion, setProfileVersion] = useState<number>(0);
+
+  const profileSnapshot = useMemo(() => {
+    void profileVersion;
+    const p = loadBodyProfile();
+    const resolved = resolveBodyBuild(p);
+    const meta = BODY_BUILD_INFO[resolved.activeBuild];
+    const completed = isBodyProfileCompleted() && Boolean(p.name.trim());
+    return {
+      profile: p,
+      activeBuild: resolved.activeBuild,
+      buildLabel: meta.label,
+      buildColor: meta.color,
+      hasProfile: completed,
+    };
+  }, [profileVersion]);
+
+  const activeBodyBuild = profileSnapshot.activeBuild;
+
+  const handleOpenEditProfile = () => {
+    setEditProfileSignal((n) => n + 1);
+    handleSelectSection('home');
+  };
+
+  const handleConfirmRemoveProfile = () => {
+    resetBodyProfile();
+    setProfileVersion((v) => v + 1);
+    setConfirmRemoveProfileOpen(false);
+    setEditProfileSignal((n) => n + 1);
+    handleSelectSection('home');
+  };
+
+  const handleToggleAutoShowDemo = (enabled: boolean) => {
+    setAutoShowDemo(enabled);
+    saveAutoShowDemo(enabled);
+  };
+
+  const openExerciseDemo = (exercise: Exercise, mode: 'popup' | 'details' = 'popup') => {
+    setDetailModalMode(mode);
+    setViewingExercise(exercise);
+  };
 
   // Apply Dark / Light theme on <html>
   useEffect(() => {
@@ -113,6 +197,93 @@ export default function App() {
     () => generatePredictions(workouts, allExercises, settings.weightUnit),
     [workouts, allExercises, settings.weightUnit]
   );
+
+  const currentBodyweightKg = useMemo(() => {
+    void profileVersion;
+    return loadBodyProfile().bodyweightKg;
+  }, [profileVersion]);
+
+  const rpgProgress = useMemo(
+    () =>
+      evaluateRpgProgression(
+        rpgState,
+        workouts,
+        personalRecords,
+        allExercises,
+        currentBodyweightKg
+      ),
+    [rpgState, workouts, personalRecords, allExercises, currentBodyweightKg]
+  );
+
+  // Persist RPG state changes
+  useEffect(() => {
+    saveRpgState(rpgState);
+  }, [rpgState]);
+
+  // Trigger persistent unlocks & cinematic pop-up queue whenever real workouts earn new ranks/achievements
+  useEffect(() => {
+    if (rpgProgress.newlyUnlockedNotifications.length > 0) {
+      setRpgState(rpgProgress.updatedState);
+      setUnlockQueue((prev) => {
+        const seen = new Set(prev.map((n) => n.id));
+        const fresh = rpgProgress.newlyUnlockedNotifications.filter((n) => !seen.has(n.id));
+        return fresh.length > 0 ? [...prev, ...fresh] : prev;
+      });
+    }
+  }, [rpgProgress.newlyUnlockedNotifications, rpgProgress.updatedState]);
+
+  const handleConfirmWeight = (weightKg: number) => {
+    const res = confirmWeightDivision(rpgState, weightKg, rpgProgress.currentRank.id);
+    setRpgState(res.state);
+    if (res.notification) {
+      setUnlockQueue((prev) =>
+        prev.some((n) => n.id === res.notification!.id) ? prev : [...prev, res.notification!]
+      );
+    }
+  };
+
+  const handleConfirmHeight = (heightCm: number) => {
+    const res = confirmHeightDivision(rpgState, heightCm, rpgProgress.currentRank.id);
+    setRpgState(res.state);
+    if (res.notification) {
+      setUnlockQueue((prev) =>
+        prev.some((n) => n.id === res.notification!.id) ? prev : [...prev, res.notification!]
+      );
+    }
+  };
+
+  const handleReplayUnlock = (rankId: LegendRankId, isPreview = false) => {
+    const rank = LEGEND_RANKS.find((r) => r.id === rankId);
+    if (!rank) return;
+    const prevRank = rank.order > 0 ? LEGEND_RANKS[rank.order - 1] : undefined;
+    const req = getRankRequirement(rank, rpgState);
+    const benchTargetKg = getBenchTargetForBodyweightKg(
+      rpgProgress.stats.bodyweightKg,
+      req.benchBwMultiplier
+    );
+    const statsHighlight =
+      req.totalVolumeKg === 0 && req.totalReps === 0 && benchTargetKg === 0
+        ? 'Starting rank — awarded to every Lifting Legends member'
+        : `${req.totalVolumeKg.toLocaleString()} kg volume · ${req.totalReps.toLocaleString()} reps · ${req.bestLiftKg} kg max · ${benchTargetKg} kg bench (${req.benchBwMultiplier}× BW @ ${Math.round(rpgProgress.stats.bodyweightKg)} kg BW)`;
+    setUnlockQueue((prev) => [
+      {
+        id: `replay-${rank.id}-${Date.now()}`,
+        kind: 'rank',
+        title: rank.name,
+        subtitle: rank.title,
+        description: rank.unlockQuote,
+        unlockedAt:
+          rpgState.unlockedRanks[rank.id]?.unlockedAt ??
+          new Date().toISOString().slice(0, 10),
+        previousRankId: prevRank?.id,
+        rankId: rank.id,
+        badgeColor: rank.primaryColor,
+        isPreview,
+        statsHighlight,
+      },
+      ...prev,
+    ]);
+  };
 
   const handleSaveWorkout = (
     payload: Omit<WorkoutLog, 'id' | 'createdAt' | 'updatedAt'>,
@@ -276,6 +447,16 @@ export default function App() {
         activeSection={activeSection}
         onSelectSection={handleSelectSection}
         totalWorkouts={workouts.length}
+        hasProfile={profileSnapshot.hasProfile}
+        profileName={profileSnapshot.profile.name}
+        profileSubtitle={`${profileSnapshot.buildLabel} · ${profileSnapshot.profile.heightCm} cm · ${
+          settings.weightUnit === 'kg'
+            ? `${Math.round(profileSnapshot.profile.bodyweightKg * 10) / 10} kg`
+            : `${Math.round(profileSnapshot.profile.bodyweightKg * 2.20462 * 10) / 10} lb`
+        }`}
+        profileColor={profileSnapshot.buildColor}
+        onOpenEditProfile={handleOpenEditProfile}
+        onRequestRemoveProfile={() => setConfirmRemoveProfileOpen(true)}
       >
         {storageError && (
           <div
@@ -293,6 +474,56 @@ export default function App() {
           </div>
         )}
 
+        {activeSection === 'home' && (
+          <HomeView
+            unit={settings.weightUnit}
+            totalWorkouts={workouts.length}
+            editRequestCounter={editProfileSignal}
+            profileVersion={profileVersion}
+            onProfileSaved={(weightKg, heightCm) => {
+              setProfileVersion((v) => v + 1);
+              let nextState = rpgState;
+              const freshNotifications: RpgUnlockNotification[] = [];
+              if (
+                rpgState.confirmedWeightKg === null ||
+                Math.abs(rpgState.confirmedWeightKg - weightKg) >= 0.1
+              ) {
+                const wRes = confirmWeightDivision(
+                  nextState,
+                  weightKg,
+                  rpgProgress.currentRank.id
+                );
+                nextState = wRes.state;
+                if (wRes.notification) freshNotifications.push(wRes.notification);
+              }
+              if (
+                rpgState.confirmedHeightCm === null ||
+                rpgState.confirmedHeightCm !== heightCm
+              ) {
+                const hRes = confirmHeightDivision(
+                  nextState,
+                  heightCm,
+                  rpgProgress.currentRank.id
+                );
+                nextState = hRes.state;
+                if (hRes.notification) freshNotifications.push(hRes.notification);
+              }
+              if (nextState !== rpgState) {
+                setRpgState(nextState);
+              }
+              if (freshNotifications.length > 0) {
+                setUnlockQueue((prev) => {
+                  const seen = new Set(prev.map((n) => n.id));
+                  const add = freshNotifications.filter((n) => !seen.has(n.id));
+                  return add.length > 0 ? [...prev, ...add] : prev;
+                });
+              }
+            }}
+            onNavigate={handleSelectSection}
+            onRequestRemoveProfile={() => setConfirmRemoveProfileOpen(true)}
+          />
+        )}
+
         {activeSection === 'dashboard' && (
           <DashboardView
             workouts={workouts}
@@ -303,7 +534,19 @@ export default function App() {
             onNavigate={handleSelectSection}
             onApplyPrediction={handleApplyPrediction}
             onEditWorkout={handleEditWorkout}
-            onViewExercise={(ex) => setViewingExercise(ex)}
+            onViewExercise={(ex) => openExerciseDemo(ex, 'details')}
+            onQuickLogExercise={handleQuickLogExercise}
+            onPreviewRank={handleReplayUnlock}
+          />
+        )}
+
+        {activeSection === 'profile' && (
+          <StoredProfileView
+            workouts={workouts}
+            unit={settings.weightUnit}
+            onNavigate={handleSelectSection}
+            onEditProfile={handleOpenEditProfile}
+            onRequestRemoveProfile={() => setConfirmRemoveProfileOpen(true)}
           />
         )}
 
@@ -323,7 +566,10 @@ export default function App() {
               setLoggerPrefill(null);
             }}
             onCreateCustomExercise={handleCreateCustomExercise}
-            onViewExercise={(ex) => setViewingExercise(ex)}
+            onViewExercise={(ex) => openExerciseDemo(ex, 'details')}
+            onAutoOpenDemo={(ex) => openExerciseDemo(ex, 'popup')}
+            autoShowDemoPopup={autoShowDemo}
+            onToggleAutoShowDemo={handleToggleAutoShowDemo}
             onNavigateHistory={() => handleSelectSection('history')}
             onNavigateTimer={() => handleSelectSection('timer')}
           />
@@ -333,12 +579,63 @@ export default function App() {
 
         {activeSection === 'animations' && (
           <AnimationsView
+            key={`animations-${profileVersion}`}
             exercises={allExercises}
             workouts={workouts}
             unit={settings.weightUnit}
             exerciseRestOverrides={settings.exerciseRestOverrides ?? {}}
             onUpdateRestOverride={handleUpdateRestOverride}
             onQuickLogExercise={handleQuickLogExercise}
+            onEditBodyProfile={() => handleSelectSection('home')}
+          />
+        )}
+
+        {activeSection === 'body' && (
+          <BodyStatsView
+            exercises={allExercises}
+            workouts={workouts}
+            unit={settings.weightUnit}
+            onProfileUpdated={() => setProfileVersion((v) => v + 1)}
+            onViewExercise={(ex) => openExerciseDemo(ex, 'details')}
+          />
+        )}
+
+        {activeSection === 'legends' && (
+          <LiftingLegendsView
+            key={`legends-${inspectRankId ?? 'default'}-${legendsTab}`}
+            rpg={rpgProgress}
+            rpgState={rpgState}
+            exercises={allExercises}
+            personalRecords={personalRecords}
+            unit={settings.weightUnit}
+            initialRankId={inspectRankId}
+            initialTab={legendsTab}
+            onUpdateRpgState={setRpgState}
+            onConfirmWeight={handleConfirmWeight}
+            onConfirmHeight={handleConfirmHeight}
+            onReplayUnlock={handleReplayUnlock}
+            onQuickLogExercise={handleQuickLogExercise}
+            onProfileUpdated={() => setProfileVersion((v) => v + 1)}
+          />
+        )}
+
+        {activeSection === 'achievements' && (
+          <AchievementsView
+            rpg={rpgProgress}
+            onInspectRank={(rankId) => {
+              setInspectRankId(rankId);
+              handleSelectSection('legends');
+            }}
+          />
+        )}
+
+        {activeSection === 'rpg-profile' && (
+          <RpgProfileView
+            rpg={rpgProgress}
+            rpgState={rpgState}
+            unit={settings.weightUnit}
+            onNavigateLegends={() => handleSelectSection('legends')}
+            onNavigateAchievements={() => handleSelectSection('achievements')}
           />
         )}
 
@@ -349,7 +646,7 @@ export default function App() {
             unit={settings.weightUnit}
             onEditWorkout={handleEditWorkout}
             onDeleteWorkout={(w) => setPendingDeleteWorkout(w)}
-            onViewExercise={(ex) => setViewingExercise(ex)}
+            onViewExercise={(ex) => openExerciseDemo(ex, 'details')}
             onExportCSV={() => exportWorkoutsToCSV(workouts, settings.weightUnit)}
             onGoLog={() => handleSelectSection('logger')}
           />
@@ -371,7 +668,7 @@ export default function App() {
             onCreateCustomExercise={handleCreateCustomExercise}
             onDeleteCustomExercise={(ex) => setPendingDeleteExercise(ex)}
             onQuickLogExercise={handleQuickLogExercise}
-            onViewExercise={(ex) => setViewingExercise(ex)}
+            onViewExercise={(ex) => openExerciseDemo(ex, 'popup')}
           />
         )}
 
@@ -421,10 +718,15 @@ export default function App() {
           onOpenTimer={() => handleSelectSection('timer')}
         />
 
-        {/* Individual Exercise Animation & Form Guide Modal */}
+        {/* Individual Exercise Large Demo Pop-Up & Full Details Modal (A–I) */}
         <ExerciseDetailModal
           exercise={viewingExercise}
           unit={settings.weightUnit}
+          workouts={workouts}
+          bodyBuild={activeBodyBuild}
+          initialMode={detailModalMode}
+          autoShowDemo={autoShowDemo}
+          onToggleAutoShowDemo={handleToggleAutoShowDemo}
           exercisePR={
             viewingExercise
               ? personalRecords.find((p) => p.exerciseId === viewingExercise.id)
@@ -438,6 +740,25 @@ export default function App() {
           onUpdateRestOverride={handleUpdateRestOverride}
           onClose={() => setViewingExercise(null)}
           onLogExercise={handleQuickLogExercise}
+        />
+
+        {/* First-time Weight / Height / Age & Animated Build Onboarding */}
+        <BodyProfileOnboarding
+          open={onboardingOpen}
+          unit={settings.weightUnit}
+          canClose={isBodyProfileCompleted()}
+          onClose={() => setOnboardingOpen(false)}
+          onComplete={() => {
+            setOnboardingOpen(false);
+            setProfileVersion((v) => v + 1);
+          }}
+        />
+
+        {/* Cinematic Full-Screen RPG Unlock Modal */}
+        <RpgUnlockModal
+          notification={unlockQueue[0] ?? null}
+          remainingCount={Math.max(0, unlockQueue.length - 1)}
+          onContinue={() => setUnlockQueue((prev) => prev.slice(1))}
         />
 
         {/* PR Celebration Toast */}
@@ -504,6 +825,17 @@ export default function App() {
           destructive
           onCancel={() => setConfirmClearAllOpen(false)}
           onConfirm={handleConfirmClearAll}
+        />
+
+        {/* Remove Profile Confirmation */}
+        <ConfirmModal
+          open={confirmRemoveProfileOpen}
+          title="Remove Profile?"
+          message="This clears your saved name, age, height, weight, and chosen body type so you can set up a fresh profile. Your logged workouts, personal records, and muscle tiers stay safe."
+          confirmLabel="Remove Profile"
+          destructive
+          onCancel={() => setConfirmRemoveProfileOpen(false)}
+          onConfirm={handleConfirmRemoveProfile}
         />
       </Layout>
     </TimerProvider>

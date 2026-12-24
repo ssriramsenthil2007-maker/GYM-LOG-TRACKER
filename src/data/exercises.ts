@@ -24,6 +24,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'chest-incline-db-press', name: 'Incline Dumbbell Press', muscleGroup: 'Chest', equipment: 'Dumbbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 90, demoKey: 'chest-incline-db-press' },
   { id: 'chest-pec-deck', name: 'Pec Deck Machine', muscleGroup: 'Chest', equipment: 'Machine', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'chest-pec-deck' },
   { id: 'chest-dips', name: 'Chest Dips', muscleGroup: 'Chest', equipment: 'Bodyweight', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 90, demoKey: 'chest-dips' },
+  { id: 'chest-decline-db-press', name: 'Decline Dumbbell Press', muscleGroup: 'Chest', equipment: 'Dumbbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 90, demoKey: 'chest-decline-db-press' },
+  { id: 'chest-low-high-fly', name: 'Low-to-High Cable Fly', muscleGroup: 'Chest', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'chest-low-high-fly' },
+  { id: 'chest-landmine-press', name: 'Landmine Chest Press', muscleGroup: 'Chest', equipment: 'Barbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 75, demoKey: 'chest-landmine-press' },
+  { id: 'chest-svend-press', name: 'Svend Press', muscleGroup: 'Chest', equipment: 'Other', isCompound: false, defaultRepRange: [12, 18], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'chest-svend-press' },
+  { id: 'chest-incline-cable-fly', name: 'Incline Cable Fly', muscleGroup: 'Chest', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 15], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'chest-incline-cable-fly' },
 
   // BACK
   { id: 'back-lat-pulldown', name: 'Lat Pulldown', muscleGroup: 'Back', equipment: 'Cable', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Beginner', defaultRestSeconds: 90, demoKey: 'back-lat-pulldown' },
@@ -36,6 +41,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'back-face-pull', name: 'Straight-Arm Pulldown', muscleGroup: 'Back', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'back-straight-arm' },
   { id: 'back-chest-supported', name: 'Chest-Supported Row', muscleGroup: 'Back', equipment: 'Machine', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Beginner', defaultRestSeconds: 90, demoKey: 'back-chest-supported' },
   { id: 'back-shrugs', name: 'Barbell Shrugs', muscleGroup: 'Back', equipment: 'Barbell', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'back-shrugs' },
+  { id: 'back-chinup', name: 'Chin-ups', muscleGroup: 'Back', equipment: 'Bodyweight', isCompound: true, defaultRepRange: [6, 12], difficulty: 'Intermediate', defaultRestSeconds: 120, demoKey: 'back-chinup' },
+  { id: 'back-pendlay-row', name: 'Pendlay Row', muscleGroup: 'Back', equipment: 'Barbell', isCompound: true, defaultRepRange: [5, 8], difficulty: 'Advanced', defaultRestSeconds: 120, demoKey: 'back-pendlay-row' },
+  { id: 'back-single-lat', name: 'Single-Arm Lat Pulldown', muscleGroup: 'Back', equipment: 'Cable', isCompound: true, defaultRepRange: [10, 12], difficulty: 'Intermediate', defaultRestSeconds: 75, demoKey: 'back-single-lat' },
+  { id: 'back-meadows-row', name: 'Meadows Row', muscleGroup: 'Back', equipment: 'Barbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 75, demoKey: 'back-meadows-row' },
+  { id: 'back-rack-pull', name: 'Rack Pull', muscleGroup: 'Back', equipment: 'Barbell', isCompound: true, defaultRepRange: [5, 8], difficulty: 'Advanced', defaultRestSeconds: 150, demoKey: 'back-rack-pull' },
 
   // SHOULDERS
   { id: 'sh-ohp', name: 'Shoulder Press', muscleGroup: 'Shoulders', equipment: 'Barbell', isCompound: true, defaultRepRange: [6, 10], difficulty: 'Intermediate', defaultRestSeconds: 120, demoKey: 'sh-ohp' },
@@ -47,6 +57,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'sh-db-press', name: 'Dumbbell Shoulder Press', muscleGroup: 'Shoulders', equipment: 'Dumbbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Beginner', defaultRestSeconds: 90, demoKey: 'sh-db-press' },
   { id: 'sh-cable-lateral', name: 'Cable Lateral Raise', muscleGroup: 'Shoulders', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 15], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'sh-cable-lateral' },
   { id: 'sh-upright-row', name: 'Upright Row', muscleGroup: 'Shoulders', equipment: 'Barbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 75, demoKey: 'sh-upright-row' },
+  { id: 'sh-machine-press', name: 'Machine Shoulder Press', muscleGroup: 'Shoulders', equipment: 'Machine', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Beginner', defaultRestSeconds: 90, demoKey: 'sh-machine-press' },
+  { id: 'sh-reverse-pec', name: 'Reverse Pec Deck', muscleGroup: 'Shoulders', equipment: 'Machine', isCompound: false, defaultRepRange: [12, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'sh-reverse-pec' },
+  { id: 'sh-landmine-press', name: 'Single-Arm Landmine Press', muscleGroup: 'Shoulders', equipment: 'Barbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 75, demoKey: 'sh-landmine-press' },
+  { id: 'sh-cable-upright', name: 'Cable Upright Row', muscleGroup: 'Shoulders', equipment: 'Cable', isCompound: true, defaultRepRange: [10, 15], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'sh-cable-upright' },
+  { id: 'sh-plate-front', name: 'Plate Front Raise', muscleGroup: 'Shoulders', equipment: 'Other', isCompound: false, defaultRepRange: [12, 16], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'sh-plate-front' },
 
   // BICEPS
   { id: 'bi-bb-curl', name: 'Barbell Curl', muscleGroup: 'Biceps', equipment: 'Barbell', isCompound: false, defaultRepRange: [8, 12], difficulty: 'Beginner', defaultRestSeconds: 75, demoKey: 'bi-bb-curl' },
@@ -57,6 +72,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'bi-ez-curl', name: 'EZ-Bar Curl', muscleGroup: 'Biceps', equipment: 'EZ Bar', isCompound: false, defaultRepRange: [8, 12], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'bi-ez-curl' },
   { id: 'bi-incline-curl', name: 'Incline Dumbbell Curl', muscleGroup: 'Biceps', equipment: 'Dumbbell', isCompound: false, defaultRepRange: [10, 12], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'bi-incline-curl' },
   { id: 'bi-cable-curl', name: 'Cable Bicep Curl', muscleGroup: 'Biceps', equipment: 'Cable', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'bi-cable-curl' },
+  { id: 'bi-spider-curl', name: 'Spider Curl', muscleGroup: 'Biceps', equipment: 'EZ Bar', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'bi-spider-curl' },
+  { id: 'bi-bayesian-curl', name: 'Bayesian Cable Curl', muscleGroup: 'Biceps', equipment: 'Cable', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'bi-bayesian-curl' },
+  { id: 'bi-zottman-curl', name: 'Zottman Curl', muscleGroup: 'Biceps', equipment: 'Dumbbell', isCompound: false, defaultRepRange: [10, 12], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'bi-zottman-curl' },
+  { id: 'bi-drag-curl', name: 'Barbell Drag Curl', muscleGroup: 'Biceps', equipment: 'Barbell', isCompound: false, defaultRepRange: [10, 12], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'bi-drag-curl' },
+  { id: 'bi-cross-hammer', name: 'Cross-Body Hammer Curl', muscleGroup: 'Biceps', equipment: 'Dumbbell', isCompound: false, defaultRepRange: [10, 14], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'bi-cross-hammer' },
 
   // TRICEPS
   { id: 'tri-pushdown', name: 'Tricep Pushdown', muscleGroup: 'Triceps', equipment: 'Cable', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'tri-pushdown' },
@@ -67,6 +87,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'tri-rope-pushdown', name: 'Rope Tricep Pushdown', muscleGroup: 'Triceps', equipment: 'Cable', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'tri-rope-pushdown' },
   { id: 'tri-db-overhead', name: 'Dumbbell Overhead Extension', muscleGroup: 'Triceps', equipment: 'Dumbbell', isCompound: false, defaultRepRange: [10, 12], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'tri-db-overhead' },
   { id: 'tri-kickback', name: 'Dumbbell Tricep Kickback', muscleGroup: 'Triceps', equipment: 'Dumbbell', isCompound: false, defaultRepRange: [12, 15], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'tri-kickback' },
+  { id: 'tri-single-pushdown', name: 'Single-Arm Cable Pushdown', muscleGroup: 'Triceps', equipment: 'Cable', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'tri-single-pushdown' },
+  { id: 'tri-french-press', name: 'EZ-Bar French Press', muscleGroup: 'Triceps', equipment: 'EZ Bar', isCompound: false, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 75, demoKey: 'tri-french-press' },
+  { id: 'tri-parallel-dips', name: 'Parallel Bar Tricep Dips', muscleGroup: 'Triceps', equipment: 'Bodyweight', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 90, demoKey: 'tri-parallel-dips' },
+  { id: 'tri-diamond-pushup', name: 'Diamond Push-ups', muscleGroup: 'Triceps', equipment: 'Bodyweight', isCompound: true, defaultRepRange: [10, 20], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'tri-diamond-pushup' },
+  { id: 'tri-tate-press', name: 'Tate Press', muscleGroup: 'Triceps', equipment: 'Dumbbell', isCompound: false, defaultRepRange: [10, 14], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'tri-tate-press' },
 
   // FOREARMS
   { id: 'fa-wrist-curl', name: 'Wrist Curls', muscleGroup: 'Forearms', equipment: 'Barbell', isCompound: false, defaultRepRange: [12, 20], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'fa-wrist-curl' },
@@ -75,6 +100,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'fa-farmers-walk', name: "Farmer's Walk", muscleGroup: 'Forearms', equipment: 'Dumbbell', isCompound: true, defaultRepRange: [1, 4], difficulty: 'Beginner', defaultRestSeconds: 90, demoKey: 'fa-farmers-walk' },
   { id: 'fa-cable-wrist', name: 'Cable Wrist Curl', muscleGroup: 'Forearms', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 20], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'fa-cable-wrist' },
   { id: 'fa-plate-pinch', name: 'Plate Pinch Hold', muscleGroup: 'Forearms', equipment: 'Other', isCompound: false, defaultRepRange: [1, 5], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'fa-plate-pinch' },
+  { id: 'fa-behind-wrist', name: 'Behind-Back Wrist Curl', muscleGroup: 'Forearms', equipment: 'Barbell', isCompound: false, defaultRepRange: [12, 20], difficulty: 'Intermediate', defaultRestSeconds: 45, demoKey: 'fa-behind-wrist' },
+  { id: 'fa-dead-hang', name: 'Dead Hang', muscleGroup: 'Forearms', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [1, 3], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'fa-dead-hang' },
+  { id: 'fa-wrist-roller', name: 'Wrist Roller', muscleGroup: 'Forearms', equipment: 'Other', isCompound: false, defaultRepRange: [2, 5], difficulty: 'Intermediate', defaultRestSeconds: 60, demoKey: 'fa-wrist-roller' },
+  { id: 'fa-reverse-cable-curl', name: 'Reverse Cable Curl', muscleGroup: 'Forearms', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 16], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'fa-reverse-cable-curl' },
+  { id: 'fa-towel-hang', name: 'Towel Grip Hang', muscleGroup: 'Forearms', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [1, 3], difficulty: 'Advanced', defaultRestSeconds: 75, demoKey: 'fa-towel-hang' },
 
   // LEGS
   { id: 'leg-squat', name: 'Squats', muscleGroup: 'Legs', equipment: 'Barbell', isCompound: true, defaultRepRange: [6, 10], difficulty: 'Intermediate', defaultRestSeconds: 180, demoKey: 'leg-squat' },
@@ -88,6 +118,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'leg-lying-curl', name: 'Lying Leg Curl', muscleGroup: 'Legs', equipment: 'Machine', isCompound: false, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 60, demoKey: 'leg-lying-curl' },
   { id: 'leg-bulgarian', name: 'Bulgarian Split Squat', muscleGroup: 'Legs', equipment: 'Dumbbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Advanced', defaultRestSeconds: 90, demoKey: 'leg-bulgarian' },
   { id: 'leg-hip-thrust', name: 'Barbell Hip Thrust', muscleGroup: 'Legs', equipment: 'Barbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 120, demoKey: 'leg-hip-thrust' },
+  { id: 'leg-hack-squat', name: 'Hack Squat', muscleGroup: 'Legs', equipment: 'Machine', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Intermediate', defaultRestSeconds: 120, demoKey: 'leg-hack-squat' },
+  { id: 'leg-sumo-deadlift', name: 'Sumo Deadlift', muscleGroup: 'Legs', equipment: 'Barbell', isCompound: true, defaultRepRange: [5, 8], difficulty: 'Advanced', defaultRestSeconds: 180, demoKey: 'leg-sumo-deadlift' },
+  { id: 'leg-goblet-squat', name: 'Goblet Squat', muscleGroup: 'Legs', equipment: 'Kettlebell', isCompound: true, defaultRepRange: [10, 15], difficulty: 'Beginner', defaultRestSeconds: 90, demoKey: 'leg-goblet-squat' },
+  { id: 'leg-good-morning', name: 'Barbell Good Morning', muscleGroup: 'Legs', equipment: 'Barbell', isCompound: true, defaultRepRange: [8, 12], difficulty: 'Advanced', defaultRestSeconds: 120, demoKey: 'leg-good-morning' },
+  { id: 'leg-seated-calf', name: 'Seated Calf Raise', muscleGroup: 'Legs', equipment: 'Machine', isCompound: false, defaultRepRange: [12, 20], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'leg-seated-calf' },
 
   // ABS
   { id: 'abs-weighted-crunch', name: 'Crunches', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [12, 20], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'abs-crunch' },
@@ -98,6 +133,11 @@ export const PREDEFINED_EXERCISES: Exercise[] = [
   { id: 'abs-ab-wheel', name: 'Ab Wheel Rollout', muscleGroup: 'Abs', equipment: 'Other', isCompound: false, defaultRepRange: [8, 15], difficulty: 'Advanced', defaultRestSeconds: 60, demoKey: 'abs-ab-wheel' },
   { id: 'abs-woodchop', name: 'Cable Woodchop', muscleGroup: 'Abs', equipment: 'Cable', isCompound: false, defaultRepRange: [12, 16], difficulty: 'Intermediate', defaultRestSeconds: 45, demoKey: 'abs-woodchop' },
   { id: 'abs-decline-situp', name: 'Decline Sit-Up', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [12, 20], difficulty: 'Intermediate', defaultRestSeconds: 45, demoKey: 'abs-decline-situp' },
+  { id: 'abs-bicycle-crunch', name: 'Bicycle Crunches', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [16, 30], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'abs-bicycle-crunch' },
+  { id: 'abs-dead-bug', name: 'Dead Bug', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [10, 16], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'abs-dead-bug' },
+  { id: 'abs-mountain-climber', name: 'Mountain Climbers', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: true, defaultRepRange: [20, 40], difficulty: 'Beginner', defaultRestSeconds: 45, demoKey: 'abs-mountain-climber' },
+  { id: 'abs-windshield-wiper', name: 'Hanging Windshield Wipers', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [8, 14], difficulty: 'Advanced', defaultRestSeconds: 75, demoKey: 'abs-windshield-wiper' },
+  { id: 'abs-hollow-hold', name: 'Hollow Body Hold', muscleGroup: 'Abs', equipment: 'Bodyweight', isCompound: false, defaultRepRange: [1, 3], difficulty: 'Intermediate', defaultRestSeconds: 45, demoKey: 'abs-hollow-hold' },
 ];
 
 export const EQUIPMENT_OPTIONS = [

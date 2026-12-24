@@ -336,10 +336,10 @@ export const ExerciseLibraryView: React.FC<ExerciseLibraryViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onViewExercise(ex)}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-[var(--border-strong)] hover:border-[var(--accent)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                      View Exercise
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">View Demonstration</span>
                     </button>
                     <button
                       type="button"

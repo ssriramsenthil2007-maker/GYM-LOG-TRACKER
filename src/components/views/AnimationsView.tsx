@@ -15,11 +15,25 @@ import {
 import { Exercise, MuscleGroup, WeightUnit, WorkoutLog } from '../../types/gym';
 import { MUSCLE_GROUPS } from '../../data/exercises';
 import { getExerciseGuide } from '../../data/exerciseGuides';
-import { calculatePersonalRecords, formatWeight } from '../../utils/calculations';
+import {
+  calculatePersonalRecords,
+  calculateStrengthLevel,
+  formatWeight,
+} from '../../utils/calculations';
+import {
+  BODY_BUILD_INFO,
+  BODY_BUILD_ORDER,
+  BodyBuildMode,
+  loadBodyProfile,
+  resolveBodyBuild,
+  saveBodyProfile,
+} from '../../utils/bodyProfile';
 import { ExerciseAnimation } from '../ExerciseAnimation';
 import { MuscleHighlightMap } from '../MuscleHighlightMap';
 import { StrengthDivisionCard } from '../StrengthDivisionCard';
 import { StepByStepGuide } from '../StepByStepGuide';
+import { PhysiqueBuildAnimation } from '../PhysiqueBuildAnimation';
+import { StrengthRankShowcase } from '../StrengthRankShowcase';
 
 interface AnimationsViewProps {
   exercises: Exercise[];
@@ -28,6 +42,7 @@ interface AnimationsViewProps {
   exerciseRestOverrides: Record<string, number>;
   onUpdateRestOverride: (exerciseId: string, seconds: number) => void;
   onQuickLogExercise: (exercise: Exercise) => void;
+  onEditBodyProfile?: () => void;
 }
 
 const REST_CHOICES = [30, 45, 60, 75, 90, 120, 150, 180];
@@ -39,6 +54,7 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
   exerciseRestOverrides,
   onUpdateRestOverride,
   onQuickLogExercise,
+  onEditBodyProfile,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeGroup, setActiveGroup] = useState<'All' | MuscleGroup>('All');
@@ -52,8 +68,20 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
   const [forcedPhase, setForcedPhase] = useState<number | null>(null);
   const [phaseTrigger, setPhaseTrigger] = useState(0);
 
+  const [bodyProfile, setBodyProfile] = useState(() => loadBodyProfile());
+  const { bmi, autoBuild, activeBuild } = resolveBodyBuild(bodyProfile);
+
   const detailRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const strengthLevel = useMemo(() => calculateStrengthLevel(workouts), [workouts]);
+
+  const handleSelectBuildMode = (mode: BodyBuildMode) => {
+    const latest = loadBodyProfile();
+    const next = { ...latest, override: mode };
+    setBodyProfile(next);
+    saveBodyProfile(next);
+  };
 
   const prByExerciseId = useMemo(() => {
     const prs = calculatePersonalRecords(workouts);
@@ -119,6 +147,7 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
   };
 
   return (
+    <div className="space-y-6">
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left Column: Search, Muscle Filter Tabs & Exercise Browser */}
       <aside className="lg:col-span-5 xl:col-span-4 card-premium rounded-2xl overflow-hidden flex flex-col">
@@ -299,14 +328,60 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
               </div>
             </div>
 
-            {/* Enhanced Clear Animation Stage */}
-            <div ref={stageRef} className="scroll-mt-20">
+            {/* Enhanced Clear Animation Stage + Live Body Build Switcher */}
+            <div ref={stageRef} className="scroll-mt-20 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="font-medium text-[var(--text-muted)]">
+                    Preview Body Build:{' '}
+                    <strong style={{ color: BODY_BUILD_INFO[activeBuild].color }}>
+                      {BODY_BUILD_INFO[activeBuild].label}
+                    </strong>
+                    {bodyProfile.override === 'auto' ? ` (Auto · BMI ${bmi.toFixed(1)})` : ''}
+                  </span>
+                  {onEditBodyProfile && (
+                    <button
+                      type="button"
+                      onClick={onEditBodyProfile}
+                      className="text-[11px] font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+                    >
+                      Edit Weight / Height / Age
+                    </button>
+                  )}
+                </div>
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                  {BODY_BUILD_ORDER.map((b) => {
+                    const selected = activeBuild === b;
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => handleSelectBuildMode(b)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          selected
+                            ? 'text-[var(--bg-canvas)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                        style={
+                          selected
+                            ? { backgroundColor: BODY_BUILD_INFO[b].color }
+                            : undefined
+                        }
+                      >
+                        {BODY_BUILD_INFO[b].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <ExerciseAnimation
                 key={activeExercise.id}
                 demoKey={guide?.demoKey ?? activeExercise.demoKey}
                 exerciseName={activeExercise.name}
                 muscleGroup={activeExercise.muscleGroup}
                 variant="full"
+                bodyBuild={activeBuild}
                 forcedPhase={forcedPhase}
                 phaseTrigger={phaseTrigger}
                 onPhaseChange={() => setActiveStepIdx(null)}
@@ -342,6 +417,8 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
               exercise={activeExercise}
               unit={unit}
               exercisePR={activePR}
+              externalBuildMode={bodyProfile.override}
+              onBodyBuildModeChange={handleSelectBuildMode}
             />
 
             {guide ? (
@@ -465,6 +542,21 @@ export const AnimationsView: React.FC<AnimationsViewProps> = ({
           </div>
         )}
       </section>
+    </div>
+
+      {/* Dedicated Animated Physique Build Categories (Lean / Normal / Bulk) */}
+      <PhysiqueBuildAnimation
+        activeBuild={activeBuild}
+        mode={bodyProfile.override}
+        autoBuild={autoBuild}
+        bmi={bmi}
+        heightCm={bodyProfile.heightCm}
+        variant="showcase"
+        onSelectMode={handleSelectBuildMode}
+      />
+
+      {/* Dedicated Animated Strength Ranks Gallery (Rookie -> Titan) */}
+      <StrengthRankShowcase score={strengthLevel.score} variant="showcase" />
     </div>
   );
 };

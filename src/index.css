@@ -118,10 +118,135 @@
   animation: toastSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes auraKenBurns {
+  0% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1.11);
+  }
+}
+
+@keyframes auraQuoteStrike {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes auraLightSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%) skewX(-18deg);
+  }
+  30% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes auraShockwave {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes auraProgressRun {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes auraPopSpark {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.96);
+  }
+}
+
+.aura-ken-burns {
+  animation: auraKenBurns 8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-quote-strike {
+  animation: auraQuoteStrike 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-light-sweep {
+  animation: auraLightSweep 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-shockwave {
+  animation: auraShockwave 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-progress-fill {
+  transform-origin: left center;
+  animation: auraProgressRun 6500ms linear forwards;
+}
+
+.aura-pop-spark {
+  animation: auraPopSpark 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes auraEmberRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.7);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ember-drift, 18px), -190px, 0) scale(0.3);
+  }
+}
+
+.aura-ember {
+  animation: auraEmberRise var(--ember-dur, 3.6s) ease-out infinite;
+  animation-delay: var(--ember-delay, 0s);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-view-in,
-  .animate-toast-in {
-    animation: none;
+  .animate-toast-in,
+  .aura-ken-burns,
+  .aura-quote-strike,
+  .aura-light-sweep,
+  .aura-shockwave,
+  .aura-progress-fill,
+  .aura-pop-spark,
+  .aura-ember {
+    animation: none !important;
   }
   html {
     scroll-behavior: auto;

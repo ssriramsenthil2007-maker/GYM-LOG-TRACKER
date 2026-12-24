@@ -9,10 +9,16 @@ export type MuscleGroup =
   | 'Abs';
 
 export type NavSection =
+  | 'home'
   | 'dashboard'
+  | 'profile'
   | 'logger'
   | 'timer'
   | 'animations'
+  | 'body'
+  | 'legends'
+  | 'achievements'
+  | 'rpg-profile'
   | 'history'
   | 'weekly'
   | 'exercises'
@@ -103,6 +109,7 @@ export interface UserSettings {
   defaultRestSeconds?: number;
   timerSoundEnabled?: boolean;
   exerciseRestOverrides?: Record<string, number>;
+  autoShowDemoPopup?: boolean;
 }
 
 export interface PRRecordEntry {

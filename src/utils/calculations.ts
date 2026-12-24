@@ -251,90 +251,90 @@ export function calculateWorkoutStreak(workouts: WorkoutLog[]): number {
 // -----------------------------------------------------------------------------
 
 export function calculateStrengthLevel(workouts: WorkoutLog[]): StrengthLevelInfo {
-  const sessions = countWorkoutSessions(workouts);
-  const uniqueExercises = new Set(workouts.map((w) => w.exerciseId)).size;
-  const totalVolKg = workouts.reduce((s, w) => s + getWorkoutVolumeKg(w.sets), 0);
+  let totalVolKg = 0;
+  let totalReps = 0;
+  let bestLiftKg = 0;
+  let validEntryCount = 0;
 
-  // Transparent composite score (0–100) reflecting real consistency, variety, and volume
-  const consistencyPts = Math.min(50, sessions * 2.5);
-  const varietyPts = Math.min(20, uniqueExercises * 2);
-  const volumePts = Math.min(30, totalVolKg / 5000);
+  for (const w of workouts) {
+    let hasValid = false;
+    for (const s of w.sets) {
+      if (s.reps > 0 && s.completed !== false) {
+        hasValid = true;
+        totalReps += s.reps;
+        if (s.weightKg > 0) {
+          totalVolKg += s.weightKg * s.reps;
+          if (s.weightKg > bestLiftKg) bestLiftKg = s.weightKg;
+        }
+      }
+    }
+    if (hasValid) validEntryCount += 1;
+  }
+
+  const roundedVol = Math.round(totalVolKg);
+  const roundedBest = Math.round(bestLiftKg * 10) / 10;
+
+  // Transparent composite score (0–100) reflecting real weight lifted, total reps, and heaviest lift
+  const volumePts = Math.min(45, (roundedVol / 250000) * 45);
+  const repsPts = Math.min(25, (totalReps / 5000) * 25);
+  const peakLiftPts = Math.min(30, (roundedBest / 140) * 30);
   const score =
-    sessions === 0 ? 0 : Math.min(100, Math.round(consistencyPts + varietyPts + volumePts));
+    totalReps === 0 && roundedVol === 0
+      ? 0
+      : Math.min(100, Math.round(volumePts + repsPts + peakLiftPts));
 
-  if (sessions === 0) {
+  if (totalReps === 0 && roundedVol === 0) {
     return {
       level: 'Unranked',
       tier: 0,
       totalWorkouts: 0,
-      nextMilestoneWorkouts: 1,
+      nextMilestoneWorkouts: null,
       progressPercent: 0,
-      summary: 'Log your first workout to establish your baseline.',
+      summary: 'Log your first weighted set and reps to establish your rank.',
       score: 0,
     };
   }
-  if (sessions < 8) {
+
+  const tiers = [
+    { level: 'Novice', tier: 1, minVol: 0, nextVol: 5000, nextLabel: 'Foundation' },
+    { level: 'Foundation', tier: 2, minVol: 5000, nextVol: 20000, nextLabel: 'Consistent' },
+    { level: 'Consistent', tier: 3, minVol: 20000, nextVol: 50000, nextLabel: 'Intermediate' },
+    { level: 'Intermediate', tier: 4, minVol: 50000, nextVol: 100000, nextLabel: 'Advanced' },
+    { level: 'Advanced', tier: 5, minVol: 100000, nextVol: 200000, nextLabel: 'Dedicated' },
+    { level: 'Dedicated', tier: 6, minVol: 200000, nextVol: null, nextLabel: null },
+  ];
+
+  let current = tiers[0];
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    if (roundedVol >= tiers[i].minVol) {
+      current = tiers[i];
+      break;
+    }
+  }
+
+  if (current.nextVol === null) {
     return {
-      level: 'Novice',
-      tier: 1,
-      totalWorkouts: sessions,
-      nextMilestoneWorkouts: 8,
-      progressPercent: Math.round((sessions / 8) * 100),
-      summary: `${8 - sessions} more workout days to reach Foundation.`,
+      level: current.level,
+      tier: current.tier,
+      totalWorkouts: validEntryCount,
+      nextMilestoneWorkouts: null,
+      progressPercent: 100,
+      summary: `${roundedVol.toLocaleString()} kg lifted · ${totalReps.toLocaleString()} reps · ${roundedBest} kg best lift.`,
       score,
     };
   }
-  if (sessions < 24) {
-    return {
-      level: 'Foundation',
-      tier: 2,
-      totalWorkouts: sessions,
-      nextMilestoneWorkouts: 24,
-      progressPercent: Math.round(((sessions - 8) / (24 - 8)) * 100),
-      summary: `${24 - sessions} more workout days to reach Consistent.`,
-      score,
-    };
-  }
-  if (sessions < 60) {
-    return {
-      level: 'Consistent',
-      tier: 3,
-      totalWorkouts: sessions,
-      nextMilestoneWorkouts: 60,
-      progressPercent: Math.round(((sessions - 24) / (60 - 24)) * 100),
-      summary: `${60 - sessions} more workout days to reach Intermediate.`,
-      score,
-    };
-  }
-  if (sessions < 120) {
-    return {
-      level: 'Intermediate',
-      tier: 4,
-      totalWorkouts: sessions,
-      nextMilestoneWorkouts: 120,
-      progressPercent: Math.round(((sessions - 60) / (120 - 60)) * 100),
-      summary: `${120 - sessions} more workout days to reach Advanced.`,
-      score,
-    };
-  }
-  if (sessions < 250) {
-    return {
-      level: 'Advanced',
-      tier: 5,
-      totalWorkouts: sessions,
-      nextMilestoneWorkouts: 250,
-      progressPercent: Math.round(((sessions - 120) / (250 - 120)) * 100),
-      summary: `${250 - sessions} more workout days to reach Dedicated.`,
-      score,
-    };
-  }
+
+  const span = current.nextVol - current.minVol;
+  const pct = Math.min(99, Math.max(0, Math.round(((roundedVol - current.minVol) / span) * 100)));
+  const remaining = Math.max(0, current.nextVol - roundedVol);
+
   return {
-    level: 'Dedicated',
-    tier: 6,
-    totalWorkouts: sessions,
+    level: current.level,
+    tier: current.tier,
+    totalWorkouts: validEntryCount,
     nextMilestoneWorkouts: null,
-    progressPercent: 100,
-    summary: 'Over 250 logged training days recorded.',
+    progressPercent: pct,
+    summary: `${remaining.toLocaleString()} kg more volume to reach ${current.nextLabel} (${totalReps.toLocaleString()} reps · ${roundedBest} kg best lift).`,
     score,
   };
 }

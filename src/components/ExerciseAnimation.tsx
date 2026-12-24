@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Play, Pause, RotateCcw, Dumbbell } from 'lucide-react';
 import { EXERCISE_DEMOS, ApparatusType, FigurePose, Pt } from '../data/exerciseDemos';
+import { BODY_BUILD_INFO, BodyBuild } from '../utils/bodyProfile';
 
 interface ExerciseAnimationProps {
   demoKey?: string;
@@ -14,6 +15,10 @@ interface ExerciseAnimationProps {
   onPhaseChange?: (phase: number) => void;
   /** Incrementing token to tell the animation to smoothly seek to forcedPhase */
   phaseTrigger?: number;
+  /** Optional physique build adapting silhouette torso & limb thickness */
+  bodyBuild?: BodyBuild;
+  /** Render a dramatically larger human demonstration stage (for pop-ups & detail pages) */
+  stageSize?: 'normal' | 'large';
 }
 
 const SPEED_OPTIONS = [0.5, 1, 1.5] as const;
@@ -314,7 +319,12 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
   forcedPhase = null,
   onPhaseChange,
   phaseTrigger = 0,
+  bodyBuild = 'normal',
+  stageSize = 'normal',
 }) => {
+  const buildMeta = BODY_BUILD_INFO[bodyBuild];
+  const limbScale = buildMeta.limbScale;
+  const torsoScale = buildMeta.torsoScale;
   const uid = useId().replace(/:/g, '');
   const spec = demoKey ? EXERCISE_DEMOS[demoKey] : undefined;
   const [playing, setPlaying] = useState(true);
@@ -550,16 +560,26 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
       {/* Clear Enhanced Animation Stage */}
       <div
         className={`relative w-full flex items-center justify-center overflow-hidden ${
-          variant === 'thumbnail' ? 'h-24' : 'h-72 sm:h-84'
+          variant === 'thumbnail'
+            ? 'h-24'
+            : stageSize === 'large'
+            ? 'h-[48vh] min-h-[320px] max-h-[560px]'
+            : 'h-72 sm:h-84'
         }`}
         style={{
           background:
-            'radial-gradient(circle at 50% 45%, rgba(163, 255, 18, 0.09), transparent 68%)',
+            'radial-gradient(circle at 50% 45%, rgba(163, 255, 18, 0.11), transparent 70%)',
         }}
       >
         <svg
           viewBox="0 0 200 136"
-          className={`w-full h-full select-none ${variant === 'full' ? 'max-w-[490px]' : ''}`}
+          className={`w-full h-full select-none ${
+            variant === 'full'
+              ? stageSize === 'large'
+                ? 'max-w-[780px]'
+                : 'max-w-[490px]'
+              : ''
+          }`}
           role="img"
           aria-label={`Animated demonstration of ${exerciseName}`}
         >
@@ -696,39 +716,39 @@ export const ExerciseAnimation: React.FC<ExerciseAnimationProps> = ({
           {/* Secondary Back Leg (dimmed for clean depth) */}
           {pose.knee2 && pose.ankle2 && (
             <>
-              {renderLimb(pose.hip, pose.knee2, 5.2, highlightThigh, 0.56, true)}
-              {renderLimb(pose.knee2, pose.ankle2, 4.4, highlightShin, 0.52, true)}
+              {renderLimb(pose.hip, pose.knee2, 5.2 * limbScale, highlightThigh, 0.56, true)}
+              {renderLimb(pose.knee2, pose.ankle2, 4.4 * limbScale, highlightShin, 0.52, true)}
             </>
           )}
 
           {/* Primary Leg */}
-          {renderLimb(pose.hip, pose.knee, 6, highlightThigh)}
-          {renderLimb(pose.knee, pose.ankle, 5, highlightShin)}
+          {renderLimb(pose.hip, pose.knee, 6 * limbScale, highlightThigh)}
+          {renderLimb(pose.knee, pose.ankle, 5 * limbScale, highlightShin)}
 
           {/* Contoured Athletic Torso */}
           {renderLimb(
             pose.shoulder,
             pose.hip,
-            spec.view === 'front' ? 14 : 9,
+            (spec.view === 'front' ? 14 : 9) * torsoScale,
             highlightTorso
           )}
 
           {/* Secondary Arm (dimmed slightly when overlapping side view) */}
           {pose.elbow2 && pose.hand2 && (
             <>
-              {renderLimb(pose.shoulder, pose.elbow2, 4.7, highlightUpperArm, spec.view === 'side' ? 0.65 : 1, spec.view === 'side')}
-              {renderLimb(pose.elbow2, pose.hand2, 4.1, highlightForearm, spec.view === 'side' ? 0.62 : 1, spec.view === 'side')}
+              {renderLimb(pose.shoulder, pose.elbow2, 4.7 * limbScale, highlightUpperArm, spec.view === 'side' ? 0.65 : 1, spec.view === 'side')}
+              {renderLimb(pose.elbow2, pose.hand2, 4.1 * limbScale, highlightForearm, spec.view === 'side' ? 0.62 : 1, spec.view === 'side')}
               {renderJoint(pose.elbow2, 2.7, false)}
               {drawWeightAt(pose.hand2)}
             </>
           )}
 
           {/* Primary Arm */}
-          {renderLimb(pose.shoulder, pose.elbow, 5.2, highlightUpperArm)}
-          {renderLimb(pose.elbow, pose.hand, 4.4, highlightForearm)}
+          {renderLimb(pose.shoulder, pose.elbow, 5.2 * limbScale, highlightUpperArm)}
+          {renderLimb(pose.elbow, pose.hand, 4.4 * limbScale, highlightForearm)}
 
           {/* Head with subtle athletic silhouette */}
-          <circle cx={pose.head.x} cy={pose.head.y} r={8.3} fill={bodyStroke} />
+          <circle cx={pose.head.x} cy={pose.head.y} r={bodyBuild === 'heavy' ? 9.3 : bodyBuild === 'bulk' ? 8.9 : bodyBuild === 'lean' ? 7.8 : 8.3} fill={bodyStroke} />
           <circle cx={pose.head.x} cy={pose.head.y} r={5.8} fill="var(--bg-surface)" opacity={0.16} />
 
           {/* Anatomical Joint Caps */}

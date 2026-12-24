@@ -14,6 +14,10 @@ import {
   Clock,
   CheckCircle2,
   ArrowUpRight,
+  CopyPlus,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   EffortLevel,
@@ -68,6 +72,9 @@ interface WorkoutLoggerViewProps {
     exercise: Omit<Exercise, 'id' | 'isCustom'>
   ) => Exercise;
   onViewExercise: (exercise: Exercise) => void;
+  onAutoOpenDemo?: (exercise: Exercise) => void;
+  autoShowDemoPopup?: boolean;
+  onToggleAutoShowDemo?: (enabled: boolean) => void;
   onNavigateHistory: () => void;
   onNavigateTimer: () => void;
 }
@@ -96,6 +103,9 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
   onCancelEdit,
   onCreateCustomExercise,
   onViewExercise,
+  onAutoOpenDemo,
+  autoShowDemoPopup = true,
+  onToggleAutoShowDemo,
   onNavigateHistory,
   onNavigateTimer,
 }) => {
@@ -128,6 +138,9 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [lastCompletedSetId, setLastCompletedSetId] = useState<string | null>(null);
+  const [sidebarTab, setSidebarTab] = useState<'preview' | 'divisions'>('preview');
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+  const [showRestPicker, setShowRestPicker] = useState(false);
 
   // Inline custom exercise creator
   const [showNewExercise, setShowNewExercise] = useState(false);
@@ -144,7 +157,23 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
     [exercises, muscleGroup]
   );
 
-  // Populate form when editing or prefilling
+  // Recent distinct exercises for 1-tap selection
+  const recentExercises = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Exercise[] = [];
+    const sorted = [...workouts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    for (const w of sorted) {
+      if (seen.has(w.exerciseId)) continue;
+      const ex = exercises.find((e) => e.id === w.exerciseId);
+      if (ex) {
+        seen.add(ex.id);
+        out.push(ex);
+      }
+      if (out.length >= 4) break;
+    }
+    return out;
+  }, [workouts, exercises]);
+
   useEffect(() => {
     if (editingWorkout) {
       setDate(editingWorkout.date);
@@ -160,6 +189,7 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
       );
       setEffort(editingWorkout.effort);
       setNotes(editingWorkout.notes ?? '');
+      setShowOptionalDetails(Boolean(editingWorkout.effort || editingWorkout.notes));
       setErrorMsg(null);
       setSavedBanner(null);
       setLastCompletedSetId(null);
@@ -182,7 +212,6 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
       setErrorMsg(null);
       setSavedBanner(null);
       setLastCompletedSetId(null);
-      return;
     }
   }, [editingWorkout, prefill, unit]);
 
@@ -195,6 +224,13 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
 
   const selectedExercise = exercises.find((e) => e.id === exerciseId);
   const guide = selectedExercise ? getExerciseGuide(selectedExercise) : null;
+
+  const triggerAutoDemoFor = (ex: Exercise | undefined) => {
+    if (!ex) return;
+    if (autoShowDemoPopup && onAutoOpenDemo) {
+      onAutoOpenDemo(ex);
+    }
+  };
 
   const activeRestSeconds =
     (selectedExercise && exerciseRestOverrides[selectedExercise.id]) ??
@@ -247,6 +283,26 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
   const handleAddSet = () => {
     const last = sets[sets.length - 1];
     setSets((prev) => [...prev, makeSetDraft(last?.weight ?? '', last?.reps ?? '')]);
+  };
+
+  const handleDuplicateSet = (idx: number) => {
+    const src = sets[idx];
+    if (!src) return;
+    setSets((prev) => {
+      const next = [...prev];
+      next.splice(idx + 1, 0, makeSetDraft(src.weight, src.reps, false));
+      return next;
+    });
+  };
+
+  const handleFillAllFromFirst = () => {
+    if (sets.length <= 1) return;
+    const first = sets[0];
+    setSets((prev) =>
+      prev.map((s, i) =>
+        i === 0 ? s : { ...s, weight: first.weight, reps: first.reps }
+      )
+    );
   };
 
   const handleRemoveSet = (id: string) => {
@@ -342,12 +398,10 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
 
     const finalSets = sets.map((s) => {
       const wRaw = s.weight.trim() === '' ? '0' : s.weight.trim();
-      const w = Number(wRaw);
-      const r = Number(s.reps.trim());
       return {
         id: s.id,
-        weightVal: w,
-        repsVal: r,
+        weightVal: Number(wRaw),
+        repsVal: Number(s.reps.trim()),
         completed: s.completed,
       };
     });
@@ -425,32 +479,92 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      {/* Left Column: Neat 3-Step Structured Workout Logger */}
+      {/* Left Column: Clean, Fast, Effortless 3-Step Logger */}
       <form
         onSubmit={handleSubmit}
         className="xl:col-span-8 card-premium rounded-2xl overflow-hidden"
       >
-        {/* Form Header */}
-        <div className="px-5 sm:px-6 py-5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+        {/* Clean Single-Row Header */}
+        <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] leading-none">
-              {editingWorkout ? 'Edit Workout Entry' : 'Log Workout'}
+              {editingWorkout ? 'Edit Workout' : 'Log Workout'}
             </h2>
-            <p className="mt-1.5 text-xs sm:text-sm text-[var(--text-secondary)]">
-              Choose your exercise, log each set cleanly, and save to track progression.
-            </p>
           </div>
-          {editingWorkout && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              aria-label="Workout date"
+              className="h-9 px-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs font-mono-num focus:outline-none focus:border-[var(--accent)]"
+              required
+            />
             <button
               type="button"
-              onClick={onCancelEdit}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              onClick={() => setShowRestPicker((v) => !v)}
+              className={`h-9 px-2.5 rounded-lg border inline-flex items-center gap-1.5 text-xs font-mono-num font-semibold cursor-pointer transition-colors ${
+                showRestPicker
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Rest timer settings"
             >
-              <X className="w-3.5 h-3.5" />
-              Cancel Edit
+              <Clock className="w-3.5 h-3.5" />
+              {activeRestSeconds}s
             </button>
-          )}
+            {editingWorkout && (
+              <button
+                type="button"
+                onClick={onCancelEdit}
+                className="h-9 inline-flex items-center gap-1 px-2.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                Cancel
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Expandable Quick Rest Picker */}
+        {showRestPicker && (
+          <div className="px-5 sm:px-6 py-3 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">
+                Rest:
+              </span>
+              {REST_OPTIONS.map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() =>
+                    selectedExercise && onUpdateRestOverride(selectedExercise.id, sec)
+                  }
+                  className={`px-2 py-1 rounded-md text-[11px] font-mono-num font-semibold cursor-pointer ${
+                    activeRestSeconds === sec
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (selectedExercise) {
+                  startRestTimer(activeRestSeconds, selectedExercise.name);
+                  setShowRestPicker(false);
+                }
+              }}
+              disabled={!selectedExercise}
+              className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-bold cursor-pointer disabled:opacity-40"
+            >
+              Start Rest Timer
+            </button>
+          </div>
+        )}
 
         {/* Feedback Banners */}
         {(errorMsg || savedBanner) && (
@@ -485,102 +599,120 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
           </div>
         )}
 
-        {/* Step 01: Exercise & Date */}
+        {/* Step 01: Quick Muscle Group & Exercise Selection */}
         <section className="px-5 sm:px-6 py-5 border-b border-[var(--border-subtle)] space-y-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold tracking-[0.06em] uppercase text-[var(--accent-text)]">
-              01 · Exercise & Date
+              01 · Pick Muscle & Exercise
             </h3>
             <button
               type="button"
               onClick={() => setShowNewExercise((v) => !v)}
               className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-text)] transition-colors cursor-pointer"
             >
-              {showNewExercise ? 'Close custom form' : '+ Custom exercise'}
+              {showNewExercise ? 'Close custom form' : '+ New custom exercise'}
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-            <label className="sm:col-span-4 block">
-              <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                Date
-              </span>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-mono-num focus:outline-none focus:border-[var(--accent)]"
-                required
-              />
-            </label>
-
-            <label className="sm:col-span-4 block">
-              <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                Muscle Group
-              </span>
-              <select
-                value={muscleGroup}
-                onChange={(e) => setMuscleGroup(e.target.value as MuscleGroup)}
-                className="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--accent)]"
-              >
-                {MUSCLE_GROUPS.map((group) => (
-                  <option key={group} value={group}>
-                    {group}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="sm:col-span-4">
-              <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                Rest Timer
-              </span>
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1">
-                  <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <select
-                    value={activeRestSeconds}
-                    onChange={(e) =>
-                      selectedExercise &&
-                      onUpdateRestOverride(selectedExercise.id, Number(e.target.value))
-                    }
-                    aria-label="Rest duration for selected exercise"
-                    className="w-full h-10 pl-8 pr-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-mono-num focus:outline-none focus:border-[var(--accent)]"
+          {/* 1-Tap Recent Exercises */}
+          {recentExercises.length > 0 && !editingWorkout && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[var(--text-muted)] mr-1">Recent:</span>
+              {recentExercises.map((ex) => {
+                const isSel = ex.id === exerciseId;
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => {
+                      const changing = ex.id !== exerciseId;
+                      setMuscleGroup(ex.muscleGroup);
+                      setExerciseId(ex.id);
+                      if (changing) triggerAutoDemoFor(ex);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
+                      isSel
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                    }`}
                   >
-                    {REST_OPTIONS.map((sec) => (
-                      <option key={sec} value={sec}>
-                        {sec}s
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    selectedExercise &&
-                    startRestTimer(activeRestSeconds, selectedExercise.name)
-                  }
-                  disabled={!selectedExercise}
-                  className="h-10 px-3 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent-text)] hover:text-[var(--accent-ink)] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40"
-                >
-                  Rest
-                </button>
-              </div>
+                    {ex.name}
+                  </button>
+                );
+              })}
             </div>
+          )}
 
-            <label className="sm:col-span-12 block">
-              <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                Exercise
-              </span>
+          {/* 1-Tap Muscle Group Chip Strip */}
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5" role="tablist" aria-label="Select muscle group">
+            {MUSCLE_GROUPS.map((group) => {
+              const active = muscleGroup === group;
+              return (
+                <button
+                  key={group}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    if (group === muscleGroup) return;
+                    setMuscleGroup(group);
+                    const firstInGroup = exercises
+                      .filter((e) => e.muscleGroup === group)
+                      .sort((a, b) => a.name.localeCompare(b.name))[0];
+                    if (firstInGroup) {
+                      setExerciseId(firstInGroup.id);
+                      triggerAutoDemoFor(firstInGroup);
+                    }
+                  }}
+                  className={`py-2 px-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  {group}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
+            <label className="flex-1 min-w-0 block">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                  Exercise ({exercisesForGroup.length})
+                </span>
+                {selectedExercise && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAutoOpenDemo
+                        ? onAutoOpenDemo(selectedExercise)
+                        : onViewExercise(selectedExercise)
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+                  >
+                    <Eye className="w-3 h-3" />
+                    Form Demo
+                  </button>
+                )}
+              </div>
               <select
                 id="logger-exercise-select"
                 value={exerciseId}
-                onChange={(e) => setExerciseId(e.target.value)}
-                className="w-full h-11 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-medium focus:outline-none focus:border-[var(--accent)]"
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setExerciseId(nextId);
+                  const nextEx = exercises.find((ex) => ex.id === nextId);
+                  if (nextId !== exerciseId) {
+                    triggerAutoDemoFor(nextEx);
+                  }
+                }}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-semibold focus:outline-none focus:border-[var(--accent)]"
               >
                 {exercisesForGroup.map((ex) => (
                   <option key={ex.id} value={ex.id}>
-                    {ex.name} — {ex.equipment}
+                    {ex.name} · {ex.equipment}
                   </option>
                 ))}
               </select>
@@ -638,30 +770,44 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
           )}
         </section>
 
-        {/* Step 02: Sets & Reps */}
+        {/* Step 02: Easy, Neat Sets & Reps */}
         <section className="px-5 sm:px-6 py-5 border-b border-[var(--border-subtle)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-semibold tracking-[0.06em] uppercase text-[var(--accent-text)]">
-                02 · Sets & Reps
+                02 · Enter Sets & Reps
               </h3>
               <p className="mt-0.5 text-xs text-[var(--text-muted)] font-mono-num">
-                {completedCount} of {sets.length} sets checked off
+                {sets.length} sets · {totalReps} reps · {formatVolume(previewVolumeKg, unit)}
               </p>
             </div>
-            {lastLogForExercise && (
-              <button
-                type="button"
-                onClick={handleCopyLastSession}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                Copy Last Session
-              </button>
-            )}
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {sets.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleFillAllFromFirst}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
+                  title="Copy Set 1 weight and reps to every set"
+                >
+                  <Sparkles className="w-3 h-3 text-[var(--accent-text)]" />
+                  Fill All
+                </button>
+              )}
+              {lastLogForExercise && (
+                <button
+                  type="button"
+                  onClick={handleCopyLastSession}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  Copy Last
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Inline Active Rest Timer Strip (integrated neatly when active) */}
+          {/* Active Rest Timer Strip */}
           {(restStatus === 'running' || restStatus === 'paused' || restStatus === 'completed') && (
             <div
               role="status"
@@ -750,12 +896,12 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
 
           {/* Neat Table-Aligned Set Rows */}
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 overflow-hidden">
-            <div className="hidden sm:grid grid-cols-12 gap-3 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="hidden sm:grid grid-cols-12 gap-2.5 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               <span className="col-span-1">Set</span>
-              <span className="col-span-4">Weight ({unit.toUpperCase()})</span>
+              <span className="col-span-3">Weight ({unit.toUpperCase()})</span>
               <span className="col-span-3">Reps</span>
               <span className="col-span-2 text-right">Volume</span>
-              <span className="col-span-2 text-right">Done</span>
+              <span className="col-span-3 text-right">Actions</span>
             </div>
 
             <div className="divide-y divide-[var(--border-subtle)]">
@@ -768,12 +914,12 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
                       s.completed ? 'bg-[var(--accent-soft)]/50' : ''
                     }`}
                   >
-                    <div className="grid grid-cols-12 gap-2 sm:gap-3 items-center px-3 sm:px-4 py-2.5">
-                      <div className="col-span-1 text-xs font-mono-num font-semibold text-[var(--text-muted)]">
+                    <div className="grid grid-cols-12 gap-2 sm:gap-2.5 items-center px-3 sm:px-4 py-2.5">
+                      <div className="col-span-1 text-xs font-mono-num font-bold text-[var(--text-muted)]">
                         {idx + 1}
                       </div>
 
-                      <div className="col-span-4">
+                      <div className="col-span-4 sm:col-span-3">
                         <input
                           type="number"
                           step="0.5"
@@ -794,7 +940,7 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
                           min="1"
                           inputMode="numeric"
                           aria-label={`Set ${idx + 1} reps`}
-                          placeholder="0 reps"
+                          placeholder="reps"
                           value={s.reps}
                           onChange={(e) => handleUpdateSet(s.id, 'reps', e.target.value)}
                           className="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm font-mono-num focus:outline-none focus:border-[var(--accent)]"
@@ -807,18 +953,27 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
                           : '—'}
                       </div>
 
-                      <div className="col-span-4 sm:col-span-2 flex items-center justify-end gap-1">
+                      <div className="col-span-4 sm:col-span-3 flex items-center justify-end gap-1">
                         <button
                           type="button"
                           onClick={() => handleToggleCompleted(s.id)}
                           aria-label={`Mark set ${idx + 1} as ${s.completed ? 'incomplete' : 'completed'}`}
-                          className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                             s.completed
                               ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-ink)]'
                               : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent-text)]'
                           }`}
                         >
-                          <Check className="w-4 h-4" />
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateSet(idx)}
+                          aria-label={`Duplicate set ${idx + 1}`}
+                          title="Duplicate set"
+                          className="hidden sm:inline-flex w-8 h-9 rounded-lg items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                        >
+                          <CopyPlus className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
@@ -835,7 +990,7 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
                     {s.completed && lastCompletedSetId === s.id && restStatus !== 'running' && (
                       <div className="px-4 pb-2.5 flex items-center justify-between gap-2 text-xs">
                         <span className="text-[var(--accent-text)] font-medium">
-                          Set {idx + 1} logged
+                          Set {idx + 1} completed
                         </span>
                         <button
                           type="button"
@@ -859,71 +1014,100 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
             className="w-full h-10 rounded-xl border border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] bg-transparent hover:bg-[var(--accent-soft)]/30 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-text)] transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add Set
+            Add Another Set
           </button>
         </section>
 
-        {/* Step 03: Effort & Notes */}
-        <section className="px-5 sm:px-6 py-5 space-y-4">
-          <h3 className="text-xs font-semibold tracking-[0.06em] uppercase text-[var(--accent-text)]">
-            03 · Effort & Notes
-          </h3>
+        {/* Step 03: Collapsible Optional Effort & Notes */}
+        <section className="px-5 sm:px-6 py-3.5">
+          <button
+            type="button"
+            onClick={() => setShowOptionalDetails((v) => !v)}
+            className="w-full flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <span>
+              Add effort or notes
+              {effort || notes.trim() ? ' (added)' : ' (optional)'}
+            </span>
+            {showOptionalDetails ? (
+              <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />
+            )}
+          </button>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-            <div className="md:col-span-5">
-              <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1.5">
-                Perceived Effort (optional)
-              </span>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-                {([
-                  { id: 'easy', label: 'Easy' },
-                  { id: 'moderate', label: 'Moderate' },
-                  { id: 'hard', label: 'Hard' },
-                ] as const).map((opt) => {
-                  const active = effort === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setEffort(active ? undefined : opt.id)}
-                      className={`py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+          {showOptionalDetails && (
+            <div className="pt-3.5 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-5">
+                <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1.5">
+                  Effort
+                </span>
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                  {([
+                    { id: 'easy', label: 'Easy' },
+                    { id: 'moderate', label: 'Moderate' },
+                    { id: 'hard', label: 'Hard' },
+                  ] as const).map((opt) => {
+                    const active = effort === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setEffort(active ? undefined : opt.id)}
+                        className={`py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            <label className="md:col-span-7 block">
-              <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1.5">
-                Notes (optional)
-              </span>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Grip width, tempo, form cue, or how the lift felt..."
-                className="w-full h-[42px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--accent)]"
-              />
-            </label>
-          </div>
+              <label className="md:col-span-7 block">
+                <span className="block text-[11px] font-medium text-[var(--text-muted)] mb-1.5">
+                  Notes
+                </span>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Grip, tempo, or form cue..."
+                  className="w-full h-[42px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+            </div>
+          )}
         </section>
 
-        {/* Action Footer */}
+        {/* Clean Action Footer with Live Summary */}
         <div className="px-5 sm:px-6 py-4 bg-[var(--bg-elevated)]/60 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            {editingWorkout ? 'Discard Changes' : 'Reset'}
+            {editingWorkout ? 'Discard' : 'Reset'}
           </button>
+
+          <div className="hidden sm:flex items-center gap-4 text-xs font-mono-num text-[var(--text-secondary)]">
+            <span>
+              Volume:{' '}
+              <strong className="text-[var(--accent-text)]">
+                {formatVolume(previewVolumeKg, unit)}
+              </strong>
+            </span>
+            <span>
+              Est. 1RM:{' '}
+              <strong className="text-[var(--text-primary)]">
+                {previewBestE1RM > 0 ? formatWeight(previewBestE1RM, unit) : '—'}
+              </strong>
+            </span>
+          </div>
 
           <button
             type="submit"
@@ -935,10 +1119,10 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
         </div>
       </form>
 
-      {/* Right Column: Compact Sticky Reference Panel */}
+      {/* Right Column: Neat Compact Sticky Reference */}
       <aside className="xl:col-span-4 xl:sticky xl:top-20 space-y-4">
         {/* Session Stopwatch */}
-        <div className="card-premium rounded-2xl p-4 space-y-3">
+        <div className="card-premium rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
               <Timer className="w-3.5 h-3.5 text-[var(--accent-text)]" />
@@ -978,85 +1162,142 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
           </div>
         </div>
 
-        {/* Enhanced Exercise Movement Preview */}
+        {/* Neat Tabbed Preview / Divisions Card */}
         {selectedExercise && (
           <div className="card-premium rounded-2xl p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {selectedExercise.muscleGroup} · {selectedExercise.equipment}
-                </p>
-                <h3 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] leading-tight truncate">
-                  {selectedExercise.name}
-                </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => setSidebarTab('preview')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    sidebarTab === 'preview'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarTab('divisions')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    sidebarTab === 'divisions'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Divisions
+                </button>
               </div>
               <button
                 type="button"
                 onClick={() => onViewExercise(selectedExercise)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] text-xs font-medium text-[var(--text-primary)] cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-strong)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] text-[11px] font-medium text-[var(--text-primary)] cursor-pointer shrink-0"
               >
-                <Eye className="w-3.5 h-3.5" />
-                Guide
+                <Eye className="w-3 h-3" />
+                Full Guide
               </button>
             </div>
 
-            <ExerciseAnimation
-              key={selectedExercise.id}
-              demoKey={guide?.demoKey ?? selectedExercise.demoKey}
-              exerciseName={selectedExercise.name}
-              muscleGroup={selectedExercise.muscleGroup}
-              variant="full"
-            />
-
-            {guide && (
-              <div className="text-xs text-[var(--text-secondary)] space-y-1 pt-1 border-t border-[var(--border-subtle)]">
-                <p>
-                  <span className="font-semibold text-[var(--text-primary)]">Target:</span>{' '}
-                  {guide.primaryMuscles.join(', ')}
-                </p>
-                <p className="line-clamp-2">
-                  <span className="font-semibold text-[var(--text-primary)]">Cue:</span>{' '}
-                  {guide.formTips[0]}
-                </p>
+            {sidebarTab === 'preview' ? (
+              <div className="space-y-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {selectedExercise.muscleGroup} · {selectedExercise.equipment}
+                  </p>
+                  <h3 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] leading-tight truncate">
+                    {selectedExercise.name}
+                  </h3>
+                </div>
+                <ExerciseAnimation
+                  key={selectedExercise.id}
+                  demoKey={guide?.demoKey ?? selectedExercise.demoKey}
+                  exerciseName={selectedExercise.name}
+                  muscleGroup={selectedExercise.muscleGroup}
+                  variant="full"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAutoOpenDemo
+                        ? onAutoOpenDemo(selectedExercise)
+                        : onViewExercise(selectedExercise)
+                    }
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    View Large Demo
+                  </button>
+                  {onToggleAutoShowDemo && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleAutoShowDemo(!autoShowDemoPopup)}
+                      className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Auto Demo: {autoShowDemoPopup ? 'On' : 'Off'}
+                    </button>
+                  )}
+                </div>
+                {guide && (
+                  <div className="text-xs text-[var(--text-secondary)] space-y-1 pt-1 border-t border-[var(--border-subtle)]">
+                    <p>
+                      <span className="font-semibold text-[var(--text-primary)]">Target:</span>{' '}
+                      {guide.primaryMuscles.join(', ')}
+                    </p>
+                    <p className="line-clamp-2">
+                      <span className="font-semibold text-[var(--text-primary)]">Cue:</span>{' '}
+                      {guide.formTips[0]}
+                    </p>
+                  </div>
+                )}
               </div>
+            ) : (
+              <StrengthDivisionCard
+                exercise={selectedExercise}
+                unit={unit}
+                exercisePR={exercisePR}
+                compact
+              />
             )}
           </div>
         )}
 
-        {/* Live Session Totals 2x2 */}
-        <div className="card-premium rounded-2xl p-4 space-y-3">
+        {/* Live Totals 2x2 */}
+        <div className="card-premium rounded-2xl p-4 space-y-2.5">
           <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
             Session Totals
           </h3>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-              <p className="text-[11px] text-[var(--text-muted)]">Volume</p>
-              <p className="mt-1 font-mono-num text-sm font-bold text-[var(--accent-text)] truncate">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+              <p className="text-[10px] text-[var(--text-muted)]">Volume</p>
+              <p className="mt-0.5 font-mono-num text-sm font-bold text-[var(--accent-text)] truncate">
                 {formatVolume(previewVolumeKg, unit)}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-              <p className="text-[11px] text-[var(--text-muted)]">Est. 1RM</p>
-              <p className="mt-1 font-mono-num text-sm font-bold text-[var(--text-primary)] truncate">
+            <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+              <p className="text-[10px] text-[var(--text-muted)]">Est. 1RM</p>
+              <p className="mt-0.5 font-mono-num text-sm font-bold text-[var(--text-primary)] truncate">
                 {previewBestE1RM > 0 ? formatWeight(previewBestE1RM, unit) : '—'}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-              <p className="text-[11px] text-[var(--text-muted)]">Total Reps</p>
-              <p className="mt-1 font-mono-num text-sm font-bold text-[var(--text-primary)]">
+            <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+              <p className="text-[10px] text-[var(--text-muted)]">Total Reps</p>
+              <p className="mt-0.5 font-mono-num text-sm font-bold text-[var(--text-primary)]">
                 {totalReps}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-              <p className="text-[11px] text-[var(--text-muted)]">Completed</p>
-              <p className="mt-1 font-mono-num text-sm font-bold text-[var(--text-primary)]">
+            <div className="p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+              <p className="text-[10px] text-[var(--text-muted)]">Completed</p>
+              <p className="mt-0.5 font-mono-num text-sm font-bold text-[var(--text-primary)]">
                 {completedCount} / {sets.length}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Previous Performance Reference */}
+        {/* Last Time Reference */}
         <div className="card-premium rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
@@ -1085,16 +1326,6 @@ export const WorkoutLoggerView: React.FC<WorkoutLoggerViewProps> = ({
             </p>
           )}
         </div>
-
-        {/* Strength Divisions Reference */}
-        {selectedExercise && (
-          <StrengthDivisionCard
-            exercise={selectedExercise}
-            unit={unit}
-            exercisePR={exercisePR}
-            compact
-          />
-        )}
       </aside>
     </div>
   );
